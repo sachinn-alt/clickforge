@@ -1,0 +1,1 @@
+Add a dedicated `register_cleanup(callback)` method to `click.Context` that allows registering zero-argument callables to be executed unconditionally upon context exit (teardown/closing), in reverse order of registration. Exceptions raised during individual cleanup callbacks must be caught and logged or suppressed without preventing subsequent cleanup execution in the exit stack.

@@ -1,0 +1,5 @@
+[
+  "tests/test_feature_formatting_custom_dl_colspec.py::test_write_dl_custom_col_width",
+  "tests/test_feature_formatting_custom_dl_colspec.py::test_write_dl_custom_col_width_wrapping",
+  "tests/test_feature_formatting_custom_dl_colspec.py::test_write_dl_custom_col_width_multiple_rows"
+]

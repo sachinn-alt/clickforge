@@ -1,0 +1,40 @@
+schema_version = "1.4"
+artifacts = []
+
+[task]
+name = "clickforge/decorators-command-alias-list"
+version = "0.1.0"
+description = "Extend the @click.command and @click.group decorators to accept an aliases parameter specifying alternative names for the command."
+keywords = [ "pallets/click", "python", "pytest", "decorators", "command decoration and registration convenience",]
+[[task.authors]]
+name = "ClickForge Task Factory"
+
+[metadata]
+repository = "https://github.com/pallets/click"
+repo_name = "pallets/click"
+base_ref = "8.5.1"
+base_commit = "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1"
+license = "BSD-3-Clause"
+subsystem = "decorators"
+feature_axis = "command decoration and registration convenience"
+task_type = "feature_development"
+
+[verifier]
+timeout_sec = 600.0
+collect = []
+
+[verifier.env]
+
+[agent]
+timeout_sec = 600.0
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 600.0
+os = "linux"
+mcp_servers = []
+workdir = "/app"
+
+[environment.env]
+
+[solution.env]

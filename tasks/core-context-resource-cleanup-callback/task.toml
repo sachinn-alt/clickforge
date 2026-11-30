@@ -1,0 +1,40 @@
+schema_version = "1.4"
+artifacts = []
+
+[task]
+name = "clickforge/core-context-resource-cleanup-callback"
+version = "0.1.0"
+description = "Introduce a dedicated registration method on Context for cleanup callbacks that execute unconditionally upon context exit, alongside resource tracking."
+keywords = [ "pallets/click", "python", "pytest", "core", "context resource lifecycle management",]
+[[task.authors]]
+name = "ClickForge Task Factory"
+
+[metadata]
+repository = "https://github.com/pallets/click"
+repo_name = "pallets/click"
+base_ref = "8.5.1"
+base_commit = "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1"
+license = "BSD-3-Clause"
+subsystem = "core"
+feature_axis = "context resource lifecycle management"
+task_type = "feature_development"
+
+[verifier]
+timeout_sec = 600.0
+collect = []
+
+[verifier.env]
+
+[agent]
+timeout_sec = 600.0
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 600.0
+os = "linux"
+mcp_servers = []
+workdir = "/app"
+
+[environment.env]
+
+[solution.env]

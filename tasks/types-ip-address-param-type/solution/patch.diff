@@ -1,0 +1,72 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..0cbe9a2 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -67,6 +67,8 @@ from .types import STRING as STRING
+ from .types import Tuple as Tuple
+ from .types import UNPROCESSED as UNPROCESSED
+ from .types import UUID as UUID
++from .types import IPAddressParamType as IPAddress
++from .types import IP_ADDRESS as IP_ADDRESS
+ from .utils import echo as echo
+ from .utils import format_filename as format_filename
+ from .utils import get_app_dir as get_app_dir
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..a36ef03 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -1430,6 +1430,54 @@ BOOL: t.Final[BoolParamType] = BoolParamType()
+ UUID: t.Final[UUIDParameterType] = UUIDParameterType()
+ 
+ 
++class IPAddressParamType(ParamType[t.Any]):
++    name = "IP address"
++
++    def __init__(self, allow_ipv6: bool = True) -> None:
++        self.allow_ipv6 = allow_ipv6
++
++    def convert(
++        self,
++        value: t.Any,
++        param: Parameter | None,
++        ctx: Context | None,
++    ) -> t.Any:
++        import ipaddress
++
++        if isinstance(value, (ipaddress.IPv4Address, ipaddress.IPv6Address)):
++            if not self.allow_ipv6 and isinstance(value, ipaddress.IPv6Address):
++                self.fail(
++                    _("{value!r} is not a valid IPv4 address.").format(value=value),
++                    param,
++                    ctx,
++                )
++            return value
++
++        try:
++            addr = ipaddress.ip_address(value.strip())
++        except ValueError:
++            self.fail(
++                _("{value!r} is not a valid IP address.").format(value=value),
++                param,
++                ctx,
++            )
++
++        if not self.allow_ipv6 and isinstance(addr, ipaddress.IPv6Address):
++            self.fail(
++                _("{value!r} is not a valid IPv4 address.").format(value=value),
++                param,
++                ctx,
++            )
++
++        return addr
++
++    def __repr__(self) -> str:
++        return "IPADDRESS"
++
++
++IP_ADDRESS: t.Final[IPAddressParamType] = IPAddressParamType()
++
++
+ class OptionHelpExtra(t.TypedDict, total=False):
+     envvars: tuple[str, ...]
+     default: str

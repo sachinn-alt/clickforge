@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "clickforge"
+version = "0.1.0"
+description = "Automated Harbor v0.25.x Coding Task Factory for pallets/click (Innodata AI Hackathon Track 1)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "google-genai>=1.0.0",
+    "harbor>=0.25.0,<0.26.0",
+    "pydantic>=2.7.0",
+    "pytest>=8.0.0",
+    "tomli-w>=1.0.0",
+]
+
+[project.scripts]
+clickforge = "task_factory.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

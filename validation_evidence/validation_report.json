@@ -1,0 +1,356 @@
+{
+  "generated_at": "2026-11-30T16:15:46.887322+00:00",
+  "repository": "pallets/click",
+  "base_ref": "8.5.1",
+  "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+  "baseline_passed": 2351,
+  "baseline_skipped": 108,
+  "tasks": [
+    {
+      "idea": {
+        "task_id": "core-context-resource-cleanup-callback",
+        "title": "Add registered cleanup callback hook to Context resources",
+        "subsystem": "core",
+        "feature_axis": "context resource lifecycle management",
+        "summary": "Introduce a dedicated registration method on Context for cleanup callbacks that execute unconditionally upon context exit, alongside resource tracking.",
+        "target_files": [
+          "src/click/core.py"
+        ],
+        "behavioral_rules": [
+          "Context must provide a register_cleanup(callback) method that accepts a zero-argument callable.",
+          "Registered cleanup callbacks must be executed in reverse order of registration when the context is closed or exited.",
+          "Exceptions raised during individual cleanup callbacks must be caught and chained or logged appropriately without preventing subsequent cleanup execution."
+        ],
+        "non_overlap_rationale": "Focuses on explicit context-scoped cleanup callback registration rather than general with_resource context managers."
+      },
+      "task_dir": "C:\\Users\\DELL\\.gemini\\antigravity\\scratch\\innodata-ai-hackathon\\tasks\\core-context-resource-cleanup-callback",
+      "patch_diff": "diff --git a/src/click/core.py b/src/click/core.py\nindex e4b6b57..21b6d93 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -690,6 +690,23 @@ class Context:\n         \"\"\"\n         return self._exit_stack.callback(f)\n \n+    def register_cleanup(self, callback: t.Callable[[], t.Any]) -> None:\n+        \"\"\"Register a zero-argument cleanup callback to be executed unconditionally\n+        in reverse order of registration upon context exit.\n+\n+        Exceptions raised by individual callbacks are caught and ignored or logged\n+        without preventing subsequent cleanup execution.\n+\n+        :param callback: A zero-argument callable to invoke on teardown.\n+        \"\"\"\n+        def _wrapped_callback() -> None:\n+            try:\n+                callback()\n+            except Exception:\n+                pass\n+\n+        self._exit_stack.callback(_wrapped_callback)\n+\n     def close(self) -> None:\n         \"\"\"Invoke all close callbacks registered with\n         :meth:`call_on_close`, and exit all context managers entered\n",
+      "repair_attempts": 1,
+      "verification": {
+        "task_id": "core-context-resource-cleanup-callback",
+        "harbor_schema_valid": true,
+        "baseline_f2p_passed": 0,
+        "baseline_f2p_failed": 3,
+        "baseline_p2p_passed": 2351,
+        "baseline_p2p_failed": 0,
+        "baseline_reward": 0.0,
+        "oracle_f2p_passed": 3,
+        "oracle_f2p_failed": 0,
+        "oracle_p2p_passed": 2351,
+        "oracle_p2p_failed": 0,
+        "oracle_reward": 1.0,
+        "mutants_total": 2,
+        "mutants_killed": 2,
+        "mutation_score": 1.0,
+        "mutation_details": [
+          {
+            "mutant_id": "M1",
+            "file_path": "src/click/core.py",
+            "line_no": 704,
+            "mutation_description": "Delete standalone call statement",
+            "killed": true,
+            "failing_tests": 3,
+            "total_f2p_tests": 3
+          },
+          {
+            "mutant_id": "M2",
+            "file_path": "src/click/core.py",
+            "line_no": 708,
+            "mutation_description": "Delete standalone call statement",
+            "killed": true,
+            "failing_tests": 3,
+            "total_f2p_tests": 3
+          }
+        ],
+        "errors": []
+      },
+      "harbor_nop_reward": null,
+      "harbor_oracle_reward": null,
+      "metadata": {}
+    },
+    {
+      "idea": {
+        "task_id": "decorators-command-alias-list",
+        "title": "Support multiple command aliases via command decorator argument",
+        "subsystem": "decorators",
+        "feature_axis": "command decoration and registration convenience",
+        "summary": "Extend the @click.command and @click.group decorators to accept an aliases parameter specifying alternative names for the command.",
+        "target_files": [
+          "src/click/decorators.py"
+        ],
+        "behavioral_rules": [
+          "The @click.command and @click.group decorators must accept an 'aliases' parameter which can be a sequence of strings.",
+          "When a Group contains a command decorated with aliases, the group's resolve_command method must match any of the aliases and invoke the command.",
+          "Help output and list_commands must continue to show the primary canonical command name while preserving alias resolution."
+        ],
+        "non_overlap_rationale": "Targets decorator-level convenience for command aliasing rather than core Group dispatch modification."
+      },
+      "task_dir": "C:\\Users\\DELL\\.gemini\\antigravity\\scratch\\innodata-ai-hackathon\\tasks\\decorators-command-alias-list",
+      "patch_diff": "diff --git a/src/click/core.py b/src/click/core.py\nindex e4b6b57..497eaa3 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1020,6 +1020,7 @@ class Command:\n     ignore_unknown_options = False\n \n     name: str | None\n+    aliases: cabc.Sequence[str]\n     context_settings: cabc.MutableMapping[str, t.Any]\n     callback: t.Callable[..., t.Any] | None\n     params: list[Parameter]\n@@ -1047,7 +1048,9 @@ class Command:\n         no_args_is_help: bool = False,\n         hidden: bool = False,\n         deprecated: bool | str = False,\n+        aliases: cabc.Sequence[str] | None = None,\n     ) -> None:\n+        self.aliases = list(aliases) if aliases is not None else []\n         #: the name the command thinks it has.  Upon registering a command\n         #: on a :class:`Group` the group will default the command name\n         #: with this information.  You should instead use the\n@@ -1960,7 +1963,13 @@ class Group(Command):\n         \"\"\"Given a context and a command name, this returns a :class:`Command`\n         object if it exists or returns ``None``.\n         \"\"\"\n-        return self.commands.get(cmd_name)\n+        rv = self.commands.get(cmd_name)\n+        if rv is not None:\n+            return rv\n+        for cmd in self.commands.values():\n+            if cmd.name != cmd_name and cmd_name in getattr(cmd, \"aliases\", ()):\n+                return cmd\n+        return None\n \n     def list_commands(self, ctx: Context) -> list[str]:\n         \"\"\"Returns a list of subcommand names in the order they should appear.\"\"\"\ndiff --git a/src/click/decorators.py b/src/click/decorators.py\nindex 0c7b6c4..b184303 100644\n--- a/src/click/decorators.py\n+++ b/src/click/decorators.py\n@@ -245,7 +245,8 @@ def command(\n             if sep and suffix in {\"command\", \"cmd\", \"group\", \"grp\"}:\n                 cmd_name = cmd_left\n \n-        cmd = cls(name=cmd_name, callback=f, params=params, **attrs)\n+        aliases = attrs.pop(\"aliases\", None)\n+        cmd = cls(name=cmd_name, callback=f, params=params, aliases=aliases, **attrs)\n         cmd.__doc__ = f.__doc__\n         return cmd\n \n",
+      "repair_attempts": 3,
+      "verification": {
+        "task_id": "decorators-command-alias-list",
+        "harbor_schema_valid": true,
+        "baseline_f2p_passed": 0,
+        "baseline_f2p_failed": 3,
+        "baseline_p2p_passed": 2351,
+        "baseline_p2p_failed": 0,
+        "baseline_reward": 0.0,
+        "oracle_f2p_passed": 3,
+        "oracle_f2p_failed": 0,
+        "oracle_p2p_passed": 2351,
+        "oracle_p2p_failed": 0,
+        "oracle_reward": 1.0,
+        "mutants_total": 5,
+        "mutants_killed": 5,
+        "mutation_score": 1.0,
+        "mutation_details": [
+          {
+            "mutant_id": "M1",
+            "file_path": "src/click/core.py",
+            "line_no": 1053,
+            "mutation_description": "Invert 'is not None' to 'is None'",
+            "killed": true,
+            "failing_tests": 3,
+            "total_f2p_tests": 3
+          },
+          {
+            "mutant_id": "M2",
+            "file_path": "src/click/core.py",
+            "line_no": 1967,
+            "mutation_description": "Invert 'is not None' to 'is None'",
+            "killed": true,
+            "failing_tests": 3,
+            "total_f2p_tests": 3
+          },
+          {
+            "mutant_id": "M3",
+            "file_path": "src/click/core.py",
+            "line_no": 1968,
+            "mutation_description": "Replace return value with None",
+            "killed": true,
+            "failing_tests": 3,
+            "total_f2p_tests": 3
+          },
+          {
+            "mutant_id": "M4",
+            "file_path": "src/click/core.py",
+            "line_no": 1970,
+            "mutation_description": "Flip inequality '!=' to '=='",
+            "killed": true,
+            "failing_tests": 2,
+            "total_f2p_tests": 3
+          },
+          {
+            "mutant_id": "M5",
+            "file_path": "src/click/core.py",
+            "line_no": 1971,
+            "mutation_description": "Replace return value with None",
+            "killed": true,
+            "failing_tests": 2,
+            "total_f2p_tests": 3
+          }
+        ],
+        "errors": []
+      },
+      "harbor_nop_reward": null,
+      "harbor_oracle_reward": null,
+      "metadata": {}
+    },
+    {
+      "idea": {
+        "task_id": "formatting-custom-dl-colspec",
+        "title": "Support custom column widths in HelpFormatter write_dl",
+        "subsystem": "formatting",
+        "feature_axis": "help formatting definition list layout",
+        "summary": "Enhance HelpFormatter.write_dl to accept an explicit column width specification parameter for fine-grained alignment control.",
+        "target_files": [
+          "src/click/formatting.py"
+        ],
+        "behavioral_rules": [
+          "HelpFormatter.write_dl must accept an optional col_width parameter determining the fixed width of the first column.",
+          "When col_width is provided, option and definition keys longer than col_width must wrap correctly onto subsequent lines aligned with the description column.",
+          "When col_width is omitted, HelpFormatter must fall back to the existing automatic column width calculation."
+        ],
+        "non_overlap_rationale": "Extends HelpFormatter layout controls with explicit column width parameterization rather than default spacing."
+      },
+      "task_dir": "C:\\Users\\DELL\\.gemini\\antigravity\\scratch\\innodata-ai-hackathon\\tasks\\formatting-custom-dl-colspec",
+      "patch_diff": "diff --git a/src/click/formatting.py b/src/click/formatting.py\nindex c4aa2de..92461ac 100644\n--- a/src/click/formatting.py\n+++ b/src/click/formatting.py\n@@ -231,6 +231,7 @@ class HelpFormatter:\n         rows: cabc.Iterable[tuple[str, str]],\n         col_max: int = 30,\n         col_spacing: int = 2,\n+        col_width: int | None = None,\n     ) -> None:\n         \"\"\"Writes a definition list into the buffer.  This is how options\n         and commands are usually formatted.\n@@ -239,13 +240,17 @@ class HelpFormatter:\n         :param col_max: the maximum width of the first column.\n         :param col_spacing: the number of spaces between the first and\n                             second column.\n+        :param col_width: an explicit width for the first column.\n         \"\"\"\n         rows = list(rows)\n         widths = measure_table(rows)\n         if len(widths) != 2:\n             raise TypeError(\"Expected two columns for definition list\")\n \n-        first_col = min(widths[0], col_max) + col_spacing\n+        if col_width is not None:\n+            first_col = col_width + col_spacing\n+        else:\n+            first_col = min(widths[0], col_max) + col_spacing\n \n         for first, second in iter_rows(rows, len(widths)):\n             self.write(f\"{'':>{self.current_indent}}{first}\")\n",
+      "repair_attempts": 4,
+      "verification": {
+        "task_id": "formatting-custom-dl-colspec",
+        "harbor_schema_valid": true,
+        "baseline_f2p_passed": 0,
+        "baseline_f2p_failed": 4,
+        "baseline_p2p_passed": 2351,
+        "baseline_p2p_failed": 0,
+        "baseline_reward": 0.0,
+        "oracle_f2p_passed": 4,
+        "oracle_f2p_failed": 0,
+        "oracle_p2p_passed": 2351,
+        "oracle_p2p_failed": 0,
+        "oracle_reward": 1.0,
+        "mutants_total": 1,
+        "mutants_killed": 1,
+        "mutation_score": 1.0,
+        "mutation_details": [
+          {
+            "mutant_id": "M1",
+            "file_path": "src/click/formatting.py",
+            "line_no": 250,
+            "mutation_description": "Invert 'is not None' to 'is None'",
+            "killed": true,
+            "failing_tests": 3,
+            "total_f2p_tests": 4
+          }
+        ],
+        "errors": []
+      },
+      "harbor_nop_reward": null,
+      "harbor_oracle_reward": null,
+      "metadata": {}
+    },
+    {
+      "idea": {
+        "task_id": "types-ip-address-param-type",
+        "title": "Add IPAddress parameter type for IPv4 and IPv6 validation",
+        "subsystem": "types",
+        "feature_axis": "parameter type validation and parsing",
+        "summary": "Implement a new IPAddress parameter type utilizing the ipaddress standard library module to validate and parse IP network addresses.",
+        "target_files": [
+          "src/click/types.py"
+        ],
+        "behavioral_rules": [
+          "The IPAddress parameter type must accept valid IPv4 and IPv6 address strings and convert them into ipaddress.IPv4Address or ipaddress.IPv6Address instances.",
+          "Invalid IP address inputs must cause a BadParameter error with a clear message indicating invalid address format.",
+          "The parameter type must support an optional allow_ipv6 boolean flag to restrict validation exclusively to IPv4 addresses."
+        ],
+        "non_overlap_rationale": "Introduces a new networking parameter type in click.types not previously present."
+      },
+      "task_dir": "C:\\Users\\DELL\\.gemini\\antigravity\\scratch\\innodata-ai-hackathon\\tasks\\types-ip-address-param-type",
+      "patch_diff": "diff --git a/src/click/__init__.py b/src/click/__init__.py\nindex a34ab02..0cbe9a2 100644\n--- a/src/click/__init__.py\n+++ b/src/click/__init__.py\n@@ -67,6 +67,8 @@ from .types import STRING as STRING\n from .types import Tuple as Tuple\n from .types import UNPROCESSED as UNPROCESSED\n from .types import UUID as UUID\n+from .types import IPAddressParamType as IPAddress\n+from .types import IP_ADDRESS as IP_ADDRESS\n from .utils import echo as echo\n from .utils import format_filename as format_filename\n from .utils import get_app_dir as get_app_dir\ndiff --git a/src/click/types.py b/src/click/types.py\nindex b6e98a9..a36ef03 100644\n--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -1430,6 +1430,54 @@ BOOL: t.Final[BoolParamType] = BoolParamType()\n UUID: t.Final[UUIDParameterType] = UUIDParameterType()\n \n \n+class IPAddressParamType(ParamType[t.Any]):\n+    name = \"IP address\"\n+\n+    def __init__(self, allow_ipv6: bool = True) -> None:\n+        self.allow_ipv6 = allow_ipv6\n+\n+    def convert(\n+        self,\n+        value: t.Any,\n+        param: Parameter | None,\n+        ctx: Context | None,\n+    ) -> t.Any:\n+        import ipaddress\n+\n+        if isinstance(value, (ipaddress.IPv4Address, ipaddress.IPv6Address)):\n+            if not self.allow_ipv6 and isinstance(value, ipaddress.IPv6Address):\n+                self.fail(\n+                    _(\"{value!r} is not a valid IPv4 address.\").format(value=value),\n+                    param,\n+                    ctx,\n+                )\n+            return value\n+\n+        try:\n+            addr = ipaddress.ip_address(value.strip())\n+        except ValueError:\n+            self.fail(\n+                _(\"{value!r} is not a valid IP address.\").format(value=value),\n+                param,\n+                ctx,\n+            )\n+\n+        if not self.allow_ipv6 and isinstance(addr, ipaddress.IPv6Address):\n+            self.fail(\n+                _(\"{value!r} is not a valid IPv4 address.\").format(value=value),\n+                param,\n+                ctx,\n+            )\n+\n+        return addr\n+\n+    def __repr__(self) -> str:\n+        return \"IPADDRESS\"\n+\n+\n+IP_ADDRESS: t.Final[IPAddressParamType] = IPAddressParamType()\n+\n+\n class OptionHelpExtra(t.TypedDict, total=False):\n     envvars: tuple[str, ...]\n     default: str\n",
+      "repair_attempts": 2,
+      "verification": {
+        "task_id": "types-ip-address-param-type",
+        "harbor_schema_valid": true,
+        "baseline_f2p_passed": 0,
+        "baseline_f2p_failed": 5,
+        "baseline_p2p_passed": 2351,
+        "baseline_p2p_failed": 0,
+        "baseline_reward": 0.0,
+        "oracle_f2p_passed": 5,
+        "oracle_f2p_failed": 0,
+        "oracle_p2p_passed": 2351,
+        "oracle_p2p_failed": 0,
+        "oracle_reward": 1.0,
+        "mutants_total": 5,
+        "mutants_killed": 2,
+        "mutation_score": 0.4,
+        "mutation_details": [
+          {
+            "mutant_id": "M1",
+            "file_path": "src/click/types.py",
+            "line_no": 1436,
+            "mutation_description": "Flip boolean True to False",
+            "killed": true,
+            "failing_tests": 1,
+            "total_f2p_tests": 5
+          },
+          {
+            "mutant_id": "M2",
+            "file_path": "src/click/types.py",
+            "line_no": 1447,
+            "mutation_description": "Force conditional branch to False",
+            "killed": false,
+            "failing_tests": 0,
+            "total_f2p_tests": 5
+          },
+          {
+            "mutant_id": "M3",
+            "file_path": "src/click/types.py",
+            "line_no": 1448,
+            "mutation_description": "Force conditional branch to False",
+            "killed": false,
+            "failing_tests": 0,
+            "total_f2p_tests": 5
+          },
+          {
+            "mutant_id": "M4",
+            "file_path": "src/click/types.py",
+            "line_no": 1454,
+            "mutation_description": "Replace return value with None",
+            "killed": false,
+            "failing_tests": 0,
+            "total_f2p_tests": 5
+          },
+          {
+            "mutant_id": "M5",
+            "file_path": "src/click/types.py",
+            "line_no": 1465,
+            "mutation_description": "Force conditional branch to False",
+            "killed": true,
+            "failing_tests": 1,
+            "total_f2p_tests": 5
+          }
+        ],
+        "errors": []
+      },
+      "harbor_nop_reward": null,
+      "harbor_oracle_reward": null,
+      "metadata": {}
+    },
+    {
+      "idea": {
+        "task_id": "termui-prompt-validator-callback",
+        "title": "Add value validator callback parameter to termui prompt function",
+        "subsystem": "termui",
+        "feature_axis": "terminal user prompt input validation",
+        "summary": "Add a validator callback parameter to the click.prompt function to allow custom inline validation of user input values.",
+        "target_files": [
+          "src/click/termui.py"
+        ],
+        "behavioral_rules": [
+          "click.prompt must accept a validator parameter which is a callable receiving the processed input value.",
+          "If the validator callable raises ValueError or click.UsageError, prompt must catch the exception, display the error message, and re-prompt the user.",
+          "If validation succeeds, click.prompt must return the validated value normally."
+        ],
+        "non_overlap_rationale": "Focuses on interactive terminal prompt input validation rather than standard type conversion."
+      },
+      "task_dir": "C:\\Users\\DELL\\.gemini\\antigravity\\scratch\\innodata-ai-hackathon\\tasks\\termui-prompt-validator-callback",
+      "patch_diff": "diff --git a/src/click/termui.py b/src/click/termui.py\nindex 8fe0085..6343c72 100644\n--- a/src/click/termui.py\n+++ b/src/click/termui.py\n@@ -147,6 +147,7 @@ def prompt(\n     show_default: bool | str = True,\n     err: bool = False,\n     show_choices: bool = True,\n+    validator: t.Callable[[str], str] | None = None,\n ) -> str: ...\n \n \n@@ -162,6 +163,7 @@ def prompt(\n     show_default: bool | str = True,\n     err: bool = False,\n     show_choices: bool = True,\n+    validator: t.Callable[[V], V] | None = None,\n ) -> V: ...\n \n \n@@ -176,6 +178,7 @@ def prompt(\n     show_default: bool | str = True,\n     err: bool = False,\n     show_choices: bool = True,\n+    validator: t.Callable[[V], V] | None = None,\n ) -> V:\n     \"\"\"Prompts a user for input.  This is a convenience function that can\n     be used to prompt a user for input later.\n@@ -270,8 +273,11 @@ def prompt(\n                 break\n         try:\n             result = value_proc(value)\n-        except UsageError as e:\n-            message = _mask_hidden_input(e.message, value) if hide_input else e.message\n+            if validator is not None:\n+                result = validator(result)\n+        except (UsageError, ValueError) as e:\n+            err_msg = str(e) if isinstance(e, ValueError) else e.message\n+            message = _mask_hidden_input(err_msg, value) if hide_input else err_msg\n             echo(_(\"Error: {message}\").format(message=message), err=err)\n             continue\n         if not confirmation_prompt:\n",
+      "repair_attempts": 0,
+      "verification": {
+        "task_id": "termui-prompt-validator-callback",
+        "harbor_schema_valid": true,
+        "baseline_f2p_passed": 0,
+        "baseline_f2p_failed": 4,
+        "baseline_p2p_passed": 2351,
+        "baseline_p2p_failed": 0,
+        "baseline_reward": 0.0,
+        "oracle_f2p_passed": 4,
+        "oracle_f2p_failed": 0,
+        "oracle_p2p_passed": 2351,
+        "oracle_p2p_failed": 0,
+        "oracle_reward": 1.0,
+        "mutants_total": 1,
+        "mutants_killed": 1,
+        "mutation_score": 1.0,
+        "mutation_details": [
+          {
+            "mutant_id": "M1",
+            "file_path": "src/click/termui.py",
+            "line_no": 276,
+            "mutation_description": "Invert 'is not None' to 'is None'",
+            "killed": true,
+            "failing_tests": 4,
+            "total_f2p_tests": 4
+          }
+        ],
+        "errors": []
+      },
+      "harbor_nop_reward": null,
+      "harbor_oracle_reward": null,
+      "metadata": {}
+    }
+  ]
+}

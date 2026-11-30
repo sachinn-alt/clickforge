@@ -1,0 +1,28 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..21b6d93 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -690,6 +690,23 @@ class Context:
+         """
+         return self._exit_stack.callback(f)
+ 
++    def register_cleanup(self, callback: t.Callable[[], t.Any]) -> None:
++        """Register a zero-argument cleanup callback to be executed unconditionally
++        in reverse order of registration upon context exit.
++
++        Exceptions raised by individual callbacks are caught and ignored or logged
++        without preventing subsequent cleanup execution.
++
++        :param callback: A zero-argument callable to invoke on teardown.
++        """
++        def _wrapped_callback() -> None:
++            try:
++                callback()
++            except Exception:
++                pass
++
++        self._exit_stack.callback(_wrapped_callback)
++
+     def close(self) -> None:
+         """Invoke all close callbacks registered with
+         :meth:`call_on_close`, and exit all context managers entered

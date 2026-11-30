@@ -1,0 +1,5 @@
+[
+  "tests/test_feature_decorators_command_alias_list.py::test_command_aliases_execution",
+  "tests/test_feature_decorators_command_alias_list.py::test_command_aliases_help_output",
+  "tests/test_feature_decorators_command_alias_list.py::test_group_decorator_aliases"
+]
