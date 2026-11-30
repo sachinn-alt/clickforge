@@ -24,7 +24,7 @@ def _render_dockerfile(repo_url: str, base_commit: str) -> str:
     return (
         "FROM python:3.12-slim\n\n"
         "RUN apt-get update \\\n"
-        "    && apt-get install -y --no-install-recommends git \\\n"
+        "    && apt-get install -y --no-install-recommends git less \\\n"
         "    && rm -rf /var/lib/apt/lists/*\n\n"
         "WORKDIR /app\n\n"
         f"RUN git clone {repo_url}.git /app \\\n"
