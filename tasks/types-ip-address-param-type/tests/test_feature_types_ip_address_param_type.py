@@ -41,3 +41,16 @@ def test_ip_address_cli(runner):
     result = runner.invoke(cli, ["--ip", "127.0.0.1"])
     assert result.exit_code == 0
     assert result.output.strip() == "IPv4Address:127.0.0.1"
+
+
+def test_ip_address_object_passthrough_and_singleton():
+    v4_obj = ipaddress.IPv4Address("10.0.0.5")
+    assert click.IP_ADDRESS.convert(v4_obj, None, None) is v4_obj
+
+    v6_obj = ipaddress.IPv6Address("::1")
+    assert click.IP_ADDRESS.convert(v6_obj, None, None) is v6_obj
+
+    strict_v4 = click.IPAddress(allow_ipv6=False)
+    with pytest.raises(click.BadParameter, match="not a valid IPv4 address"):
+        strict_v4.convert(v6_obj, None, None)
+

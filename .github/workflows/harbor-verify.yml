@@ -1,0 +1,69 @@
+name: Harbor v0.25.x Validation Matrix
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  factory-unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install ClickForge
+        run: pip install --upgrade pip && pip install -e .
+      - name: Run Task Factory unit tests
+        run: pytest -v
+
+  harbor-container-matrix:
+    needs: factory-unit-tests
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        task:
+          - core-context-resource-cleanup-callback
+          - decorators-command-alias-list
+          - formatting-custom-dl-colspec
+          - types-ip-address-param-type
+          - termui-prompt-validator-callback
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Harbor v0.25.x
+        run: pip install --upgrade pip && pip install "harbor==0.25.*"
+      - name: Run Harbor nop baseline check (expect reward 0.0)
+        run: |
+          harbor run -p "tasks/${{ matrix.task }}" -a nop -k 1 -o "out/${{ matrix.task }}/nop" --no-delete -y
+          python -c "
+          from pathlib import Path
+          rewards = list(Path('out/${{ matrix.task }}/nop').rglob('reward.txt'))
+          assert rewards, 'No reward.txt produced for nop'
+          val = float(rewards[0].read_text().strip())
+          print('nop reward:', val)
+          assert val == 0.0, f'Expected 0.0, got {val}'
+          "
+      - name: Run Harbor oracle check (expect reward 1.0)
+        run: |
+          harbor run -p "tasks/${{ matrix.task }}" -a oracle -k 1 -o "out/${{ matrix.task }}/oracle" --no-delete -y
+          python -c "
+          from pathlib import Path
+          rewards = list(Path('out/${{ matrix.task }}/oracle').rglob('reward.txt'))
+          assert rewards, 'No reward.txt produced for oracle'
+          val = float(rewards[0].read_text().strip())
+          print('oracle reward:', val)
+          assert val == 1.0, f'Expected 1.0, got {val}'
+          "
+      - name: Upload Harbor trial logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: harbor-logs-${{ matrix.task }}
+          path: out/${{ matrix.task }}/

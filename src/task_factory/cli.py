@@ -270,6 +270,21 @@ def verify_existing_tasks(config: FactoryConfig) -> list[SandboxCheckResult]:
         if docker_ok:
             run_harbor_cli_checks(task_dir, config.evidence_dir / "harbor_runs")
         results.append(res)
+
+    report_path = config.evidence_dir / "validation_report.json"
+    ctx_path = config.evidence_dir / "repo_context.json"
+    if report_path.is_file() and ctx_path.is_file():
+        full_ctx = RepoContext.model_validate_json(ctx_path.read_text(encoding="utf-8"))
+        report_data = json.loads(report_path.read_text(encoding="utf-8"))
+        by_id = {r.task_id: r for r in results}
+        updated_records: list[GeneratedTaskRecord] = []
+        for raw in report_data.get("tasks", []):
+            rec = GeneratedTaskRecord.model_validate(raw)
+            if rec.idea.task_id in by_id:
+                rec.verification = by_id[rec.idea.task_id]
+            updated_records.append(rec)
+        _write_evidence_summary(config.evidence_dir, full_ctx, updated_records)
+
     return results
 
 

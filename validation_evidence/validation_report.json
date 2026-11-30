@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-30T16:15:46.887322+00:00",
+  "generated_at": "2026-11-30T17:06:28.416839+00:00",
   "repository": "pallets/click",
   "base_ref": "8.5.1",
   "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
@@ -234,18 +234,18 @@
         "task_id": "types-ip-address-param-type",
         "harbor_schema_valid": true,
         "baseline_f2p_passed": 0,
-        "baseline_f2p_failed": 5,
+        "baseline_f2p_failed": 6,
         "baseline_p2p_passed": 2351,
         "baseline_p2p_failed": 0,
         "baseline_reward": 0.0,
-        "oracle_f2p_passed": 5,
+        "oracle_f2p_passed": 6,
         "oracle_f2p_failed": 0,
         "oracle_p2p_passed": 2351,
         "oracle_p2p_failed": 0,
         "oracle_reward": 1.0,
         "mutants_total": 5,
-        "mutants_killed": 2,
-        "mutation_score": 0.4,
+        "mutants_killed": 5,
+        "mutation_score": 1.0,
         "mutation_details": [
           {
             "mutant_id": "M1",
@@ -253,35 +253,35 @@
             "line_no": 1436,
             "mutation_description": "Flip boolean True to False",
             "killed": true,
-            "failing_tests": 1,
-            "total_f2p_tests": 5
+            "failing_tests": 2,
+            "total_f2p_tests": 6
           },
           {
             "mutant_id": "M2",
             "file_path": "src/click/types.py",
             "line_no": 1447,
             "mutation_description": "Force conditional branch to False",
-            "killed": false,
-            "failing_tests": 0,
-            "total_f2p_tests": 5
+            "killed": true,
+            "failing_tests": 1,
+            "total_f2p_tests": 6
           },
           {
             "mutant_id": "M3",
             "file_path": "src/click/types.py",
             "line_no": 1448,
             "mutation_description": "Force conditional branch to False",
-            "killed": false,
-            "failing_tests": 0,
-            "total_f2p_tests": 5
+            "killed": true,
+            "failing_tests": 1,
+            "total_f2p_tests": 6
           },
           {
             "mutant_id": "M4",
             "file_path": "src/click/types.py",
             "line_no": 1454,
             "mutation_description": "Replace return value with None",
-            "killed": false,
-            "failing_tests": 0,
-            "total_f2p_tests": 5
+            "killed": true,
+            "failing_tests": 1,
+            "total_f2p_tests": 6
           },
           {
             "mutant_id": "M5",
@@ -290,7 +290,7 @@
             "mutation_description": "Force conditional branch to False",
             "killed": true,
             "failing_tests": 1,
-            "total_f2p_tests": 5
+            "total_f2p_tests": 6
           }
         ],
         "errors": []

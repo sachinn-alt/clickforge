@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import shutil
 import subprocess
@@ -56,6 +57,7 @@ def _render_grade_py(feature_test_rel: str) -> str:
 
 from __future__ import annotations
 
+import ast
 import json
 import os
 import shutil
@@ -267,8 +269,20 @@ def package_harbor_task(
         encoding="utf-8",
         newline="\n",
     )
+
+    f2p_list = list(payload.fail_to_pass_tests)
+    try:
+        tree = ast.parse(payload.test_file_content)
+        for node in tree.body:
+            if isinstance(node, ast.FunctionDef) and node.name.startswith("test_"):
+                node_id = f"{payload.test_file_path}::{node.name}"
+                if node_id not in f2p_list:
+                    f2p_list.append(node_id)
+    except SyntaxError:
+        pass
+
     (tests_dir / "fail_to_pass.json").write_text(
-        json.dumps(payload.fail_to_pass_tests, indent=2) + "\n",
+        json.dumps(f2p_list, indent=2) + "\n",
         encoding="utf-8",
         newline="\n",
     )
