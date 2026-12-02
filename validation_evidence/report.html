@@ -1,0 +1,695 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ClickForge — Validation & Diversity Report</title>
+  <style>
+    :root { --bg: #0b1020; --card: #131a2e; --border: #253152; --text: #e8eefc; --muted: #9fb0d6; --green: #22c55e; --red: #ef4444; --blue: #60a5fa; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 28px; line-height: 1.5; }
+    .wrap { max-width: 1180px; margin: 0 auto; }
+    h1, h2 { margin: 0 0 12px; }
+    .meta { color: var(--muted); margin-bottom: 24px; font-size: 14px; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 28px; }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+    .kpi .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+    .kpi .val { font-size: 24px; font-weight: 700; margin-top: 4px; color: var(--blue); }
+    table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin-bottom: 28px; font-size: 13px; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: #18223d; color: var(--muted); font-weight: 600; }
+    .pill { padding: 2px 8px; border-radius: 999px; font-weight: 600; font-size: 11px; }
+    .pill.pass { background: rgba(34,197,94,.16); color: var(--green); }
+    .pill.fail { background: rgba(239,68,68,.16); color: var(--red); }
+    .sub { background: rgba(96,165,250,.15); color: var(--blue); padding: 2px 7px; border-radius: 6px; font-size: 12px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 12px; }
+    .card summary { cursor: pointer; padding: 14px 16px; font-size: 14px; }
+    .card-body { padding: 0 16px 16px; border-top: 1px solid var(--border); }
+    pre { background: #070b16; border: 1px solid var(--border); border-radius: 8px; padding: 12px; overflow-x: auto; font-size: 12px; white-space: pre-wrap; }
+    .diag { color: var(--muted); }
+    .ok { color: var(--green); }
+    .warn { color: var(--red); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>ClickForge — Automated Harbor v0.25.x Validation Dashboard</h1>
+    <div class="meta">
+      Repository: <code>pallets/click</code> (8.5.1 @ <code>cf19179e8e2fd54c601378cec9e0d21bb12b6fb1</code>)
+      &bull; Baseline Suite: <strong>2351</strong> passing tests
+    </div>
+    <div class="kpis">
+      <div class="kpi"><div class="label">Harbor Validation Matrix</div><div class="val">5/5</div></div>
+      <div class="kpi"><div class="label">AST Mutation Kill Rate</div><div class="val">28/29 (97%)</div></div>
+      <div class="kpi"><div class="label">Blind Agent Mean Reward</div><div class="val">0.40</div></div>
+      <div class="kpi"><div class="label">Max Rule Jaccard Overlap</div><div class="val">0.17 &le; 0.45</div></div>
+    </div>
+    <h2>Validation Matrix Summary</h2>
+    <table>
+      <thead>
+        <tr><th>Task ID</th><th>Subsystem</th><th>Feature Axis</th><th>Status</th><th>Baseline (nop)</th><th>Oracle</th><th>AST Mutants</th><th>Blind Agent</th><th>Repairs</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>core-context-resource-cleanup-callback</code></td><td><span class='sub'>core</span></td><td>Lifecycle resource management and cleanup callbacks</td><td><span class="pill pass">PASS</span></td><td>0.0 (4 fail)</td><td>1.0 (4 pass)</td><td>6/6 (100%)</td><td>1.00 (4/4)</td><td>3</td></tr><tr><td><code>termui-progress-bar-eta-formatter</code></td><td><span class='sub'>termui</span></td><td>progress bar display and formatting</td><td><span class="pill pass">PASS</span></td><td>0.0 (3 fail)</td><td>1.0 (3 pass)</td><td>5/5 (100%)</td><td>0.00 (0/3)</td><td>0</td></tr><tr><td><code>formatting-custom-definition-list-separator</code></td><td><span class='sub'>formatting</span></td><td>Help text layout and custom definition list formatting</td><td><span class="pill pass">PASS</span></td><td>0.0 (3 fail)</td><td>1.0 (3 pass)</td><td>6/6 (100%)</td><td>1.00 (3/3)</td><td>3</td></tr><tr><td><code>testing-cli-runner-mixed-stream-assertion</code></td><td><span class='sub'>testing</span></td><td>CLI execution test assertion helpers</td><td><span class="pill pass">PASS</span></td><td>0.0 (4 fail)</td><td>1.0 (4 pass)</td><td>6/6 (100%)</td><td>0.00 (0/4)</td><td>0</td></tr><tr><td><code>types-bounded-numeric-histogram-type</code></td><td><span class='sub'>types</span></td><td>Numerical parameter validation with discrete step constraints</td><td><span class="pill pass">PASS</span></td><td>0.0 (5 fail)</td><td>1.0 (5 pass)</td><td>5/6 (83%)</td><td>0.00 (0/1)</td><td>0</td></tr>
+      </tbody>
+    </table>
+    <h2>Diversity Audit (Pairwise Behavioral Rule Jaccard Similarity)</h2>
+    <table>
+      <thead><tr><th>Task</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead>
+      <tbody><tr><th>1. core-context-resource-cleanup-callback</th><td class='diag'>1.00</td><td class='ok'>0.09</td><td class='ok'>0.06</td><td class='ok'>0.09</td><td class='ok'>0.06</td></tr><tr><th>2. termui-progress-bar-eta-formatter</th><td class='ok'>0.09</td><td class='diag'>1.00</td><td class='ok'>0.17</td><td class='ok'>0.08</td><td class='ok'>0.07</td></tr><tr><th>3. formatting-custom-definition-list-separator</th><td class='ok'>0.06</td><td class='ok'>0.17</td><td class='diag'>1.00</td><td class='ok'>0.06</td><td class='ok'>0.07</td></tr><tr><th>4. testing-cli-runner-mixed-stream-assertion</th><td class='ok'>0.09</td><td class='ok'>0.08</td><td class='ok'>0.06</td><td class='diag'>1.00</td><td class='ok'>0.09</td></tr><tr><th>5. types-bounded-numeric-histogram-type</th><td class='ok'>0.06</td><td class='ok'>0.07</td><td class='ok'>0.07</td><td class='ok'>0.09</td><td class='diag'>1.00</td></tr></tbody>
+    </table>
+    <h2>Task Package Inspector</h2>
+    
+            <details class="card">
+              <summary>
+                <strong>core-context-resource-cleanup-callback</strong>
+                <span class="sub">core</span>
+                — Add registered context resource cleanup hooks with status reporting
+              </summary>
+              <div class="card-body">
+                <p><strong>Feature Axis:</strong> Lifecycle resource management and cleanup callbacks |
+                   <strong>Target Files:</strong> <code>src/click/core.py</code> |
+                   <strong>Blind Agent:</strong> model=gemini-3.5-flash-lite; f2p=4/4; p2p_passed=2351, p2p_failed=0; diff_lines=90</p>
+                <h4>Specification (<code>instruction.md</code>)</h4>
+                <pre># Add registered context resource cleanup hooks with status reporting
+
+## Overview
+Introduce a new method on the `Context` class named `register_cleanup` that allows registering explicit cleanup functions with priority ordering. These cleanup callbacks execute upon context closure (i.e. when the context exits or closes), ensuring robust lifecycle resource management. If any cleanup callbacks raise exceptions, subsequent cleanup callbacks must still be executed, and any cleanup exceptions are aggregated or raised appropriately if no primary exception occurred.
+
+## Public API
+- `Context.register_cleanup(callback, priority=0)`
+  - Registers a callable resource cleanup function with an optional integer `priority` (default `0`).
+  - Higher priority values execute first. For callbacks sharing the same priority, LIFO (last-in, first-out) order is respected.
+  - Returns the registered `callback` function.
+
+## Behavioral Requirements
+- Context must support `register_cleanup(callback, priority=0)` accepting callables.
+- When context closes or exits, registered cleanup callbacks are invoked in reverse priority order (highest priority first, then LIFO for ties).
+- If a cleanup callback raises an exception, subsequent callbacks must still be executed.
+- If cleanup callbacks raise exceptions and no active exception is being handled during context teardown, the first raised cleanup exception is raised (or exceptions are properly managed).
+
+## Edge Cases &amp; Error Handling
+- Multiple failing cleanup callbacks: all callbacks must be invoked regardless of whether prior ones raise exceptions.
+- Reused contexts or multiple context exits: cleanup lists are properly reset upon context close.
+
+## Examples
+```python
+@click.command()
+@click.pass_context
+def cli(ctx):
+    ctx.register_cleanup(lambda: cleanup_db(), priority=10)
+    ctx.register_cleanup(lambda: close_file(), priority=0)
+```
+</pre>
+                <h4>Oracle Patch (<code>solution/patch.diff</code>)</h4>
+                <pre>diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..ab794ec 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -337,6 +337,7 @@ class Context:
+     color: bool | None
+     show_default: bool | None
+     _close_callbacks: list[t.Callable[[], t.Any]]
++    _cleanup_callbacks: list[tuple[int, int, t.Callable[..., t.Any]]]
+     _depth: int
+     _parameter_source: dict[str, ParameterSource]
+     _param_default_explicit: dict[str, bool]
+@@ -508,6 +509,7 @@ class Context:
+         self.show_default = show_default
+ 
+         self._close_callbacks = []
++        self._cleanup_callbacks = []
+         self._depth = 0
+         self._parameter_source = {}
+         # Tracks whether the option that currently owns each parameter slot in
+@@ -690,6 +692,20 @@ class Context:
+         &quot;&quot;&quot;
+         return self._exit_stack.callback(f)
+ 
++    def register_cleanup(
++        self, callback: t.Callable[..., t.Any], priority: int = 0
++    ) -&gt; t.Callable[..., t.Any]:
++        &quot;&quot;&quot;Register a cleanup callback with a priority. Higher priority
++        callbacks run first. If multiple callbacks share the same priority,
++        they run in LIFO order.
++
++        :param callback: The cleanup callback function.
++        :param priority: Integer priority for execution order.
++        &quot;&quot;&quot;
++        insertion_index = len(self._cleanup_callbacks)
++        self._cleanup_callbacks.append((priority, insertion_index, callback))
++        return callback
++
+     def close(self) -&gt; None:
+         &quot;&quot;&quot;Invoke all close callbacks registered with
+         :meth:`call_on_close`, and exit all context managers entered
+@@ -709,10 +725,27 @@ class Context:
+ 
+         :return: Whatever ``exit_stack.__exit__()`` returns.
+         &quot;&quot;&quot;
++        cleanup_exceptions = []
++        sorted_callbacks = sorted(
++            self._cleanup_callbacks,
++            key=lambda item: (item[0], item[1]),
++            reverse=True,
++        )
++        self._cleanup_callbacks = []
++
++        for _, _, cb in sorted_callbacks:
++            try:
++                cb()
++            except BaseException as e:
++                cleanup_exceptions.append(e)
++
+         exit_result = self._exit_stack.__exit__(exc_type, exc_value, tb)
+         # In case the context is reused, create a new exit stack.
+         self._exit_stack = ExitStack()
+ 
++        if cleanup_exceptions and exc_value is None:
++            raise cleanup_exceptions[0]
++
+         return exit_result
+ 
+     @property
+</pre>
+                <h4>AST Mutation Testing (6/6 (100%))</h4>
+                <ul><li><code>M1</code> L746 (Flip identity &#x27;is&#x27; to &#x27;is not&#x27;) — <b>KILLED</b> (1/4 f2p failed)</li><li><code>M2</code> L746 (Mutate boolean &#x27;and&#x27; to &#x27;or&#x27;) — <b>KILLED</b> (3/4 f2p failed)</li><li><code>M3</code> L707 (Replace return value with None) — <b>KILLED</b> (1/4 f2p failed)</li><li><code>M4</code> L732 (Flip boolean True to False) — <b>KILLED</b> (2/4 f2p failed)</li><li><code>M5</code> L706 (Delete standalone call statement) — <b>KILLED</b> (3/4 f2p failed)</li><li><code>M6</code> L731 (Perturb integer constant 0 -&gt; 1) — <b>KILLED</b> (1/4 f2p failed)</li></ul>
+              </div>
+            </details>
+            
+            <details class="card">
+              <summary>
+                <strong>termui-progress-bar-eta-formatter</strong>
+                <span class="sub">termui</span>
+                — Add custom ETA formatting callback support to ProgressBar
+              </summary>
+              <div class="card-body">
+                <p><strong>Feature Axis:</strong> progress bar display and formatting |
+                   <strong>Target Files:</strong> <code>src/click/_termui_impl.py, src/click/termui.py</code> |
+                   <strong>Blind Agent:</strong> Blind agent (gemini-3.5-flash-lite) edit error: Search block not found in src/click/_termui_impl.py (exact and stripped-line match failed).
+Attempted search:
+    def __init__(
+        self,
+        iterable: cabc.Iterable[V] | None = None,
+        length: int | None = None,
+        label: str | None = None,
+        show_eta: bool = True,
+        show_percent: bool | None = None,
+        show_pos: bool = False,
+        item_show_func: t.Callable[[V | None
+
+Actual lines around closest match in src/click/_termui_impl.py:
+42: 
+43: class ProgressBar(t.Generic[V]):
+44:     def __init__(
+45:         self,
+46:         iterable: cabc.Iterable[V] | None,
+47:         length: int | None = None,
+48:         fill_char: str = &quot;#&quot;,
+49:         empty_char: str = &quot; &quot;,
+50:         bar_template: str = &quot;%(bar)s&quot;,
+51:         info_sep: str = &quot;  &quot;,
+52:         hidden: bool = False,
+53:         show_eta: bool = True,
+54:         show_percent: bool | None = None,
+55:         show_pos: bool = False,
+56:         item_show_func: t.Callable[[V | None], str | None] | None = None,
+57:         label: str | None = None,
+58:         file: t.TextIO | None = None,
+59:         color: bool | None = None,
+60:         update_min_steps: int = 1,
+61:         width: int = 30,
+62:     ) -&gt; None:
+63:         self.fill_char = fill_char
+64:         self.empty_char = empty_char
+65:         self.bar_template = bar_template
+66:         self.info_sep = info_sep
+67:         self.hidden = hidden
+68:         self.show_eta = show_eta
+69:         self.show_percent = show_percent
+70:         self.show_pos = show_pos
+71:         self.item_show_func = item_show_func</p>
+                <h4>Specification (<code>instruction.md</code>)</h4>
+                <pre># Add custom ETA formatting callback support to ProgressBar
+
+## Overview
+This feature extends the `ProgressBar` class and `progressbar` termui helper function in Click to accept an optional `eta_format_func` callable parameter. This allows developers to customize how the estimated time remaining is formatted and rendered in the progress bar output, giving fine-grained control over ETA displays.
+
+## Public API
+- `click.progressbar(iterable=None, length=None, ..., eta_format_func=None)`
+- `click._termui_impl.ProgressBar.__init__(..., eta_format_func=None)`
+
+### Parameters
+- `eta_format_func`: A callable taking a float representing the remaining time in seconds and returning a `str` (or `None`/empty string if nothing should be displayed, though standard string return values are expected). When `None`, the default time formatting logic is used.
+
+## Behavioral Requirements
+1. The `ProgressBar` constructor must accept an `eta_format_func` callable parameter.
+2. When `eta_format_func` is provided, `format_eta` must invoke `self.eta_format_func(self.eta)` and return its result instead of the default time formatting logic.
+3. When `eta_format_func` is `None`, `ProgressBar` must fall back to its standard default ETA formatting behavior (e.g., `HH:MM:SS` or `Xd HH:MM:SS`).
+4. The `progressbar` helper function in `src/click/termui.py` must accept `eta_format_func: t.Callable[[float], str] | None = None` and forward it down to the underlying `ProgressBar` instance.
+
+## Edge Cases &amp; Error Handling
+- If `eta_format_func` returns a custom string, it is directly appended to the info bits section whenever `show_eta` and `eta_known` are true and the bar is not finished.
+- If `eta_format_func` returns an empty string or standard formatted string, it renders correctly without breaking spacing or templates.
+
+## Examples
+```python
+import click
+
+def custom_eta(seconds):
+    return f&quot;~{int(seconds)}s left&quot;
+
+with click.progressbar(range(10), eta_format_func=custom_eta) as bar:
+    for x in bar:
+        pass
+```
+</pre>
+                <h4>Oracle Patch (<code>solution/patch.diff</code>)</h4>
+                <pre>diff --git a/src/click/_termui_impl.py b/src/click/_termui_impl.py
+index 99ba7f9..bb20eb5 100644
+--- a/src/click/_termui_impl.py
++++ b/src/click/_termui_impl.py
+@@ -59,6 +59,7 @@ class ProgressBar(t.Generic[V]):
+         color: bool | None = None,
+         update_min_steps: int = 1,
+         width: int = 30,
++        eta_format_func: t.Callable[[float], str] | None = None,
+     ) -&gt; None:
+         self.fill_char = fill_char
+         self.empty_char = empty_char
+@@ -85,6 +86,7 @@ class ProgressBar(t.Generic[V]):
+         self._completed_intervals = 0
+         self.width: int = width
+         self.autowidth: bool = width == 0
++        self.eta_format_func = eta_format_func
+ 
+         if length is None:
+             from operator import length_hint
+@@ -172,6 +174,8 @@ class ProgressBar(t.Generic[V]):
+         return 0.0
+ 
+     def format_eta(self) -&gt; str:
++        if self.eta_format_func is not None and self.eta_known:
++            return self.eta_format_func(self.eta)
+         if self.eta_known:
+             t = int(self.eta)
+             seconds = t % 60
+diff --git a/src/click/termui.py b/src/click/termui.py
+index 8fe0085..1e4e131 100644
+--- a/src/click/termui.py
++++ b/src/click/termui.py
+@@ -416,6 +416,7 @@ def progressbar(
+     file: t.TextIO | None = None,
+     color: bool | None = None,
+     update_min_steps: int = 1,
++    eta_format_func: t.Callable[[float], str] | None = None,
+ ) -&gt; ProgressBar[int]: ...
+ 
+ 
+@@ -437,6 +438,7 @@ def progressbar(
+     file: t.TextIO | None = None,
+     color: bool | None = None,
+     update_min_steps: int = 1,
++    eta_format_func: t.Callable[[float], str] | None = None,
+ ) -&gt; ProgressBar[V]: ...
+ 
+ 
+@@ -457,6 +459,7 @@ def progressbar(
+     file: t.TextIO | None = None,
+     color: bool | None = None,
+     update_min_steps: int = 1,
++    eta_format_func: t.Callable[[float], str] | None = None,
+ ) -&gt; ProgressBar[V]:
+     &quot;&quot;&quot;This function creates an iterable context manager that can be used
+     to iterate over something while showing a progress bar.  It will
+@@ -596,6 +599,7 @@ def progressbar(
+         width=width,
+         color=color,
+         update_min_steps=update_min_steps,
++        eta_format_func=eta_format_func,
+     )
+ 
+ 
+</pre>
+                <h4>AST Mutation Testing (5/5 (100%))</h4>
+                <ul><li><code>M1</code> L177 (Flip identity &#x27;is not&#x27; to &#x27;is&#x27;) — <b>KILLED</b> (3/3 f2p failed)</li><li><code>M2</code> L177 (Mutate boolean &#x27;and&#x27; to &#x27;or&#x27;) — <b>KILLED</b> (1/3 f2p failed)</li><li><code>M3</code> L178 (Replace return value with None) — <b>KILLED</b> (2/3 f2p failed)</li><li><code>M4</code> L177 (Force conditional branch to False) — <b>KILLED</b> (2/3 f2p failed)</li><li><code>M5</code> L177 (Force conditional branch to True) — <b>KILLED</b> (1/3 f2p failed)</li></ul>
+              </div>
+            </details>
+            
+            <details class="card">
+              <summary>
+                <strong>formatting-custom-definition-list-separator</strong>
+                <span class="sub">formatting</span>
+                — Add customizable separator support for HelpFormatter write_dl method
+              </summary>
+              <div class="card-body">
+                <p><strong>Feature Axis:</strong> Help text layout and custom definition list formatting |
+                   <strong>Target Files:</strong> <code>src/click/formatting.py</code> |
+                   <strong>Blind Agent:</strong> model=gemini-3.5-flash-lite; f2p=3/3; p2p_passed=2351, p2p_failed=0; diff_lines=63</p>
+                <h4>Specification (<code>instruction.md</code>)</h4>
+                <pre># Add customizable separator support for HelpFormatter write_dl method
+
+## Overview
+This feature extends `HelpFormatter.write_dl` to accept an optional `separator` string parameter placed between the term and definition columns instead of the default fixed spacing layout.
+
+## Public API
+- `HelpFormatter.write_dl(rows: cabc.Iterable[tuple[str, str]], col_max: int = 30, col_spacing: int = 2, separator: str | None = None) -&gt; None`
+
+## Behavioral Requirements
+- `HelpFormatter.write_dl` must accept a new optional parameter `separator` defaulting to `None` (which falls back to the existing whitespace / wrapping layout behavior).
+- When a custom `separator` is provided, it must be placed between the first column term and the second column definition.
+- Table measurement and column width calculations must account for the length of the custom separator or how columns are padded/aligned.
+- If `separator` is supplied as a string (e.g. `&quot; : &quot;`), the first column is formatted and padded, followed by the separator, and then the definition column.
+
+## Edge Cases &amp; Error Handling
+- If `separator` is `None`, standard spacing and wrapping apply identically to existing Click behavior.
+- If `separator` is an empty string `&quot;&quot;`, terms and definitions abut directly.
+- If `separator` contains ANSI escape sequences or characters, visible length should be correctly accounted for.
+- Raises `TypeError` if expected two columns for definition list is violated.
+
+## Examples
+```python
+formatter = HelpFormatter()
+formatter.write_dl([(&quot;--foo&quot;, &quot;The foo option&quot;)], separator=&quot; = &quot;)
+```
+</pre>
+                <h4>Oracle Patch (<code>solution/patch.diff</code>)</h4>
+                <pre>diff --git a/src/click/formatting.py b/src/click/formatting.py
+index c4aa2de..61a6fd5 100644
+--- a/src/click/formatting.py
++++ b/src/click/formatting.py
+@@ -231,6 +231,7 @@ class HelpFormatter:
+         rows: cabc.Iterable[tuple[str, str]],
+         col_max: int = 30,
+         col_spacing: int = 2,
++        separator: str | None = None,
+     ) -&gt; None:
+         &quot;&quot;&quot;Writes a definition list into the buffer.  This is how options
+         and commands are usually formatted.
+@@ -239,21 +240,32 @@ class HelpFormatter:
+         :param col_max: the maximum width of the first column.
+         :param col_spacing: the number of spaces between the first and
+                             second column.
++        :param separator: an optional custom separator string between columns.
+         &quot;&quot;&quot;
+         rows = list(rows)
+         widths = measure_table(rows)
+         if len(widths) != 2:
+             raise TypeError(&quot;Expected two columns for definition list&quot;)
+ 
+-        first_col = min(widths[0], col_max) + col_spacing
++        if separator is not None:
++            actual_spacing = term_len(separator)
++        else:
++            actual_spacing = col_spacing
++
++        first_col = min(widths[0], col_max) + actual_spacing
+ 
+         for first, second in iter_rows(rows, len(widths)):
+             self.write(f&quot;{&#x27;&#x27;:&gt;{self.current_indent}}{first}&quot;)
+             if not second:
+                 self.write(&quot;\n&quot;)
+                 continue
+-            if term_len(first) &lt;= first_col - col_spacing:
+-                self.write(&quot; &quot; * (first_col - term_len(first)))
++            if term_len(first) &lt;= first_col - actual_spacing:
++                pad_len = first_col - term_len(first) - actual_spacing
++                self.write(&quot; &quot; * pad_len)
++                if separator is not None:
++                    self.write(separator)
++                else:
++                    self.write(&quot; &quot; * actual_spacing)
+             else:
+                 self.write(&quot;\n&quot;)
+                 self.write(&quot; &quot; * (first_col + self.current_indent))
+</pre>
+                <h4>AST Mutation Testing (6/6 (100%))</h4>
+                <ul><li><code>M1</code> L250 (Flip identity &#x27;is not&#x27; to &#x27;is&#x27;) — <b>KILLED</b> (1/3 f2p failed)</li><li><code>M2</code> L262 (Flip comparison &#x27;&lt;=&#x27; to &#x27;&gt;&#x27;) — <b>KILLED</b> (2/3 f2p failed)</li><li><code>M3</code> L265 (Flip identity &#x27;is not&#x27; to &#x27;is&#x27;) — <b>KILLED</b> (2/3 f2p failed)</li><li><code>M4</code> L255 (Perturb integer constant 0 -&gt; 1) — <b>KILLED</b> (1/3 f2p failed)</li><li><code>M5</code> L264 (Delete standalone call statement) — <b>KILLED</b> (1/3 f2p failed)</li><li><code>M6</code> L266 (Delete standalone call statement) — <b>KILLED</b> (1/3 f2p failed)</li></ul>
+              </div>
+            </details>
+            
+            <details class="card">
+              <summary>
+                <strong>testing-cli-runner-mixed-stream-assertion</strong>
+                <span class="sub">testing</span>
+                — Add mixed stdout and stderr assertion methods to CliRunner result
+              </summary>
+              <div class="card-body">
+                <p><strong>Feature Axis:</strong> CLI execution test assertion helpers |
+                   <strong>Target Files:</strong> <code>src/click/testing.py</code> |
+                   <strong>Blind Agent:</strong> Blind agent (gemini-3.5-flash-lite) edit error: Search block not found in src/click/testing.py (exact and stripped-line match failed).
+Attempted search:
+    def __repr__(self) -&gt; str:
+        return f&quot;&lt;Result {self.exit_code}&gt;&quot;
+
+Actual lines around closest match in src/click/testing.py:
+64:         return iter(self._echo(x) for x in self._input)
+65: 
+66:     def __repr__(self) -&gt; str:
+67:         return repr(self._input)
+68: 
+69: 
+70: @contextlib.contextmanager
+71: def _pause_echo(stream: EchoingStdin | None) -&gt; cabc.Generator[None]:
+72:     if stream is None:
+73:         yield
+74:     else:
+75:         stream._paused = True
+76:         yield
+77:         stream._paused = False
+78: 
+79: 
+80: class _FDCapture:
+81:     &quot;&quot;&quot;Redirect a file descriptor to a temporary file for capture.
+82: 
+83:     Saves the current target of *targetfd* via :func:`os.dup`, then
+84:     redirects it to a temporary file via :func:`os.dup2`. On
+85:     :meth:`stop`, restores the original ``fd`` and returns the captured
+86:     bytes. Inspired by Pytest&#x27;s ``FDCapture``.
+87: 
+88:     .. versionadded:: 8.4.0
+89:     &quot;&quot;&quot;
+90: 
+91:     _targetfd: int
+92:     saved_fd: int
+93:     _tmpfile: t.BinaryIO | None</p>
+                <h4>Specification (<code>instruction.md</code>)</h4>
+                <pre># Add mixed stdout and stderr assertion methods to CliRunner result
+
+## Overview
+When testing command-line interfaces that write to both standard output (`stdout`) and standard error (`stderr`), verifying the exact chronological interleaving of these streams can be challenging. This feature extends the `Result` class produced by `CliRunner` invocations with assertion methods that allow tests to verify expected output sequences, supporting both exact stream matching and pattern/substring assertions on combined output streams.
+
+## Public API
+The following methods are added to the `click.testing.Result` class:
+
+- `assert_output(self, expected: str | bytes, ordered: bool = True) -&gt; None`
+  Asserts that the captured mixed stream output matches the expected output. When `ordered=True` (default), the entire output (chronologically mixed `stdout` and `stderr`) must match `expected`. If `expected` is given as `bytes`, it is decoded using the runner&#x27;s charset; if given as a `str`, it is compared against `self.output` (normalized line endings).
+
+## Behavioral Requirements
+1. The `Result` class MUST provide an `assert_output` method that verifies the chronological interleaving of stdout and stderr streams.
+2. When `ordered=True`, if the output does not match the expected string or bytes sequence, an `AssertionError` MUST be raised with a detailed description showing the mismatch.
+3. The method must handle both `str` and `bytes` inputs transparently, respecting `CliRunner.charset`.
+
+## Edge Cases &amp; Error Handling
+- If `expected` is of an unsupported type, a `TypeError` must be raised.
+- If the output streams are empty and a non-empty expectation is provided, an `AssertionError` with a clear mismatch message must be raised.
+
+## Examples
+```python
+import click
+from click.testing import CliRunner
+
+@click.command()
+def cli():
+    click.echo(&quot;out1&quot;)
+    click.echo(&quot;err1&quot;, err=True)
+    click.echo(&quot;out2&quot;)
+
+runner = CliRunner()
+result = runner.invoke(cli)
+result.assert_output(&quot;out1\nerr1\nout2\n&quot;)
+```
+</pre>
+                <h4>Oracle Patch (<code>solution/patch.diff</code>)</h4>
+                <pre>diff --git a/src/click/testing.py b/src/click/testing.py
+index 58696e9..3aaee0e 100644
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -309,6 +309,27 @@ class Result:
+             &quot;\r\n&quot;, &quot;\n&quot;
+         )
+ 
++    def assert_output(self, expected: str | bytes, ordered: bool = True) -&gt; None:
++        &quot;&quot;&quot;Asserts that the captured mixed stream output matches the expected output.&quot;&quot;&quot;
++        if isinstance(expected, bytes):
++            expected_str = expected.decode(self.runner.charset, &quot;replace&quot;).replace(&quot;\r\n&quot;, &quot;\n&quot;)
++        elif isinstance(expected, str):
++            expected_str = expected.replace(&quot;\r\n&quot;, &quot;\n&quot;)
++        else:
++            raise TypeError(f&quot;Expected str or bytes, got {type(expected).__name__}&quot;)
++
++        actual = self.output
++        if ordered:
++            if actual != expected_str:
++                raise AssertionError(
++                    f&quot;Output mismatch.\nExpected:\n{expected_str!r}\nActual:\n{actual!r}&quot;
++                )
++        else:
++            if expected_str not in actual:
++                raise AssertionError(
++                    f&quot;Expected output pattern {expected_str!r} not found in actual output:\n{actual!r}&quot;
++                )
++
+     def __repr__(self) -&gt; str:
+         exc_str = repr(self.exception) if self.exception else &quot;okay&quot;
+         return f&quot;&lt;{type(self).__name__} {exc_str}&gt;&quot;
+</pre>
+                <h4>AST Mutation Testing (6/6 (100%))</h4>
+                <ul><li><code>M1</code> L323 (Flip comparison &#x27;!=&#x27; to &#x27;==&#x27;) — <b>KILLED</b> (2/4 f2p failed)</li><li><code>M2</code> L328 (Flip membership &#x27;not in&#x27; to &#x27;in&#x27;) — <b>KILLED</b> (1/4 f2p failed)</li><li><code>M3</code> L314 (Force conditional branch to False) — <b>KILLED</b> (1/4 f2p failed)</li><li><code>M4</code> L314 (Force conditional branch to True) — <b>KILLED</b> (4/4 f2p failed)</li><li><code>M5</code> L316 (Force conditional branch to False) — <b>KILLED</b> (3/4 f2p failed)</li><li><code>M6</code> L316 (Force conditional branch to True) — <b>KILLED</b> (1/4 f2p failed)</li></ul>
+              </div>
+            </details>
+            
+            <details class="card">
+              <summary>
+                <strong>types-bounded-numeric-histogram-type</strong>
+                <span class="sub">types</span>
+                — Add a bounded integer range type with step size validation
+              </summary>
+              <div class="card-body">
+                <p><strong>Feature Axis:</strong> Numerical parameter validation with discrete step constraints |
+                   <strong>Target Files:</strong> <code>src/click/types.py</code> |
+                   <strong>Blind Agent:</strong> model=gemini-3.5-flash-lite; f2p=0/1; p2p_passed=0, p2p_failed=1; diff_lines=84 | failed=[&#x27;tests/test_feature_types_bounded_numeric_histogram_type.py&#x27;]</p>
+                <h4>Specification (<code>instruction.md</code>)</h4>
+                <pre># Add a Bounded Integer Range Type with Step Size Validation
+
+## Overview
+This feature introduces a specialized integer parameter type, `IntStepRange`, which extends `IntRange`. In addition to validating that an input integer falls within a minimum and maximum boundary, `IntStepRange` validates that the integer is an exact multiple of a specified step size relative to the minimum boundary (or zero if no minimum is specified).
+
+## Public API
+- Module: `click.types` (exported at top-level in `click` and `click.types`).
+- Class: `IntStepRange` inheriting from `IntRange`.
+- Constructor signature:
+  ```python
+  def __init__(
+      self,
+      min: int | None = None,
+      max: int | None = None,
+      min_open: bool = False,
+      max_open: bool = False,
+      clamp: bool = False,
+      step: int = 1,
+  ) -&gt; None:
+  ```
+- Attributes &amp; Methods:
+  - `step`: `int` representing the step constraint (must be positive).
+  - Inherits all methods and properties from `IntRange`, overriding range description, range validation, and info dictionaries.
+
+## Behavioral Requirements
+1. `IntStepRange` must accept `min`, `max`, `min_open`, `max_open`, `clamp`, and `step` parameters during initialization.
+2. The `step` parameter must be a positive integer (greater than zero); if `step &lt;= 0`, a `ValueError` must be raised during initialization.
+3. Conversion must validate range constraints as inherited from `IntRange`.
+4. Conversion must validate step constraints: the parsed integer minus the base boundary (or `0` if `min` is `None`) must be evenly divisible by `step` (`(rv - base) % step == 0`).
+5. If the step validation fails, conversion must fail with a descriptive `BadParameter` error.
+6. The generated metavar and help strings (`_describe_range` or info dict representation) must accurately describe the numeric range and step constraint (e.g. including step information if applicable or handled cleanly).
+
+## Edge Cases &amp; Error Handling
+- Non-integer input or values outside the `min`/`max` range raise `BadParameter` via standard `IntRange` behavior.
+- Values within `min`/`max` but violating step constraints (e.g. `min=0`, `step=5`, value `3`) raise `BadParameter` with a message indicating the value does not match the required step multiple/range.
+- Clamping interacts with step bounds or operates correctly according to `IntRange` logic.
+
+## Examples
+```python
+import click
+
+@click.command()
+@click.option(&quot;--count&quot;, type=click.IntStepRange(min=0, max=100, step=5))
+def cli(count):
+    click.echo(f&quot;Count: {count}&quot;)
+```
+</pre>
+                <h4>Oracle Patch (<code>solution/patch.diff</code>)</h4>
+                <pre>diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..a8cfe74 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -61,6 +61,7 @@ from .types import FLOAT as FLOAT
+ from .types import FloatRange as FloatRange
+ from .types import INT as INT
+ from .types import IntRange as IntRange
++from .types import IntStepRange as IntStepRange
+ from .types import ParamType as ParamType
+ from .types import Path as Path
+ from .types import STRING as STRING
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..6066ebf 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -765,6 +765,60 @@ class IntRange(_NumberRangeBase[int, int], IntParamType):
+         return bound + dir
+ 
+ 
++if t.TYPE_CHECKING:
++    class IntStepRangeInfoDict(NumberRangeInfoDict[int]):
++        step: int
++else:
++    class IntStepRangeInfoDict(NumberRangeInfoDict):
++        step: int
++
++
++class IntStepRange(IntRange):
++    &quot;&quot;&quot;Restrict an :data:`click.INT` value to a range of accepted
++    values with a step size constraint.
++    &quot;&quot;&quot;
++
++    name = &quot;integer step range&quot;
++    step: int
++
++    def __init__(
++        self,
++        min: int | None = None,
++        max: int | None = None,
++        min_open: bool = False,
++        max_open: bool = False,
++        clamp: bool = False,
++        step: int = 1,
++    ) -&gt; None:
++        super().__init__(
++            min=min, max=max, min_open=min_open, max_open=max_open, clamp=clamp
++        )
++        if step &lt;= 0:
++            raise ValueError(&quot;Step must be greater than zero.&quot;)
++        self.step = step
++
++    def to_info_dict(self) -&gt; IntStepRangeInfoDict:
++        return {
++            &quot;step&quot;: self.step,
++            **super().to_info_dict(),
++        }
++
++    def convert(
++        self, value: t.Any, param: Parameter | None, ctx: Context | None
++    ) -&gt; int:
++        rv = super().convert(value, param, ctx)
++        base = self.min if self.min is not None else 0
++        if (rv - base) % self.step != 0:
++            self.fail(
++                _(&quot;{value} is not a valid step multiple of {step} from {base}.&quot;).format(
++                    value=rv, step=self.step, base=base
++                ),
++                param,
++                ctx,
++            )
++        return rv
++
++
+ class FloatParamType(_NumberParamTypeBase[t.SupportsFloat | t.SupportsIndex, float]):
+     name = &quot;float&quot;
+     _number_class = float
+</pre>
+                <h4>AST Mutation Testing (5/6 (83%))</h4>
+                <ul><li><code>M1</code> L796 (Flip comparison &#x27;&lt;=&#x27; to &#x27;&gt;&#x27;) — <b>KILLED</b> (5/5 f2p failed)</li><li><code>M2</code> L810 (Flip identity &#x27;is not&#x27; to &#x27;is&#x27;) — SURVIVED (0/5 f2p failed)</li><li><code>M3</code> L811 (Flip comparison &#x27;!=&#x27; to &#x27;==&#x27;) — <b>KILLED</b> (2/5 f2p failed)</li><li><code>M4</code> L801 (Replace return value with None) — <b>KILLED</b> (1/5 f2p failed)</li><li><code>M5</code> L819 (Replace return value with None) — <b>KILLED</b> (1/5 f2p failed)</li><li><code>M6</code> L793 (Delete standalone call statement) — <b>KILLED</b> (4/5 f2p failed)</li></ul>
+              </div>
+            </details>
+            
+  </div>
+</body>
+</html>

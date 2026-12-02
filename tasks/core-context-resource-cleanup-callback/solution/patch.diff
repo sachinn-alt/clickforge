@@ -1,28 +1,69 @@
 diff --git a/src/click/core.py b/src/click/core.py
-index e4b6b57..21b6d93 100644
+index e4b6b57..ab794ec 100644
 --- a/src/click/core.py
 +++ b/src/click/core.py
-@@ -690,6 +690,23 @@ class Context:
+@@ -337,6 +337,7 @@ class Context:
+     color: bool | None
+     show_default: bool | None
+     _close_callbacks: list[t.Callable[[], t.Any]]
++    _cleanup_callbacks: list[tuple[int, int, t.Callable[..., t.Any]]]
+     _depth: int
+     _parameter_source: dict[str, ParameterSource]
+     _param_default_explicit: dict[str, bool]
+@@ -508,6 +509,7 @@ class Context:
+         self.show_default = show_default
+ 
+         self._close_callbacks = []
++        self._cleanup_callbacks = []
+         self._depth = 0
+         self._parameter_source = {}
+         # Tracks whether the option that currently owns each parameter slot in
+@@ -690,6 +692,20 @@ class Context:
          """
          return self._exit_stack.callback(f)
  
-+    def register_cleanup(self, callback: t.Callable[[], t.Any]) -> None:
-+        """Register a zero-argument cleanup callback to be executed unconditionally
-+        in reverse order of registration upon context exit.
++    def register_cleanup(
++        self, callback: t.Callable[..., t.Any], priority: int = 0
++    ) -> t.Callable[..., t.Any]:
++        """Register a cleanup callback with a priority. Higher priority
++        callbacks run first. If multiple callbacks share the same priority,
++        they run in LIFO order.
 +
-+        Exceptions raised by individual callbacks are caught and ignored or logged
-+        without preventing subsequent cleanup execution.
-+
-+        :param callback: A zero-argument callable to invoke on teardown.
++        :param callback: The cleanup callback function.
++        :param priority: Integer priority for execution order.
 +        """
-+        def _wrapped_callback() -> None:
-+            try:
-+                callback()
-+            except Exception:
-+                pass
-+
-+        self._exit_stack.callback(_wrapped_callback)
++        insertion_index = len(self._cleanup_callbacks)
++        self._cleanup_callbacks.append((priority, insertion_index, callback))
++        return callback
 +
      def close(self) -> None:
          """Invoke all close callbacks registered with
          :meth:`call_on_close`, and exit all context managers entered
+@@ -709,10 +725,27 @@ class Context:
+ 
+         :return: Whatever ``exit_stack.__exit__()`` returns.
+         """
++        cleanup_exceptions = []
++        sorted_callbacks = sorted(
++            self._cleanup_callbacks,
++            key=lambda item: (item[0], item[1]),
++            reverse=True,
++        )
++        self._cleanup_callbacks = []
++
++        for _, _, cb in sorted_callbacks:
++            try:
++                cb()
++            except BaseException as e:
++                cleanup_exceptions.append(e)
++
+         exit_result = self._exit_stack.__exit__(exc_type, exc_value, tb)
+         # In case the context is reused, create a new exit stack.
+         self._exit_stack = ExitStack()
+ 
++        if cleanup_exceptions and exc_value is None:
++            raise cleanup_exceptions[0]
++
+         return exit_result
+ 
+     @property

@@ -10,6 +10,8 @@ on:
 jobs:
   factory-unit-tests:
     runs-on: ubuntu-latest
+    outputs:
+      tasks: ${{ steps.discover.outputs.tasks }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -21,6 +23,18 @@ jobs:
         run: pytest -v
       - name: Verify ClickForge Docker image builds
         run: docker build -t clickforge:ci . && docker run --rm clickforge:ci --help
+      - name: Discover Harbor tasks
+        id: discover
+        run: |
+          python -c "
+          import json, os
+          from pathlib import Path
+          tasks = sorted(p.name for p in Path('tasks').iterdir() if p.is_dir() and (p / 'task.toml').is_file())
+          assert len(tasks) >= 1, 'No tasks found in tasks/'
+          print('Discovered tasks:', tasks)
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as f:
+              f.write(f'tasks={json.dumps(tasks)}\n')
+          "
 
   harbor-container-matrix:
     needs: factory-unit-tests
@@ -28,12 +42,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task:
-          - core-context-resource-cleanup-callback
-          - decorators-command-alias-list
-          - formatting-custom-dl-colspec
-          - types-ip-address-param-type
-          - termui-prompt-validator-callback
+        task: ${{ fromJson(needs.factory-unit-tests.outputs.tasks) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

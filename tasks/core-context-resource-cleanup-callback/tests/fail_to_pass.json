@@ -1,5 +1,6 @@
 [
-  "tests/test_feature_core_context_resource_cleanup_callback.py::test_register_cleanup_basic",
-  "tests/test_feature_core_context_resource_cleanup_callback.py::test_register_cleanup_reverse_order",
-  "tests/test_feature_core_context_resource_cleanup_callback.py::test_register_cleanup_exception_isolation"
+  "tests/test_feature_core_context_resource_cleanup_callback.py::test_cleanup_priority_execution",
+  "tests/test_feature_core_context_resource_cleanup_callback.py::test_cleanup_lifo_for_equal_priority",
+  "tests/test_feature_core_context_resource_cleanup_callback.py::test_cleanup_exception_isolation",
+  "tests/test_feature_core_context_resource_cleanup_callback.py::test_cleanup_return_value_preservation"
 ]

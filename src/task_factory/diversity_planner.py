@@ -113,8 +113,8 @@ Hard requirements:
 3. Each task MUST differ in behavioral rules, public API surface, and user interactions (not reworded variants).
 4. Keep each feature realistic, self-contained, testable with `pytest` and `click.testing.CliRunner`, and requiring NO external network access or OS-specific privileges (must work identically on Linux and Windows).
 5. Features must NOT already exist in Click {ctx.base_ref}. Carefully inspect the listed classes, `__init__` parameters, methods, and functions above — NEVER propose a parameter or method that already exists (for example, `HelpFormatter.indentation` or `OptionParser.allow_interspersed_args` already exist!).
-6. Target files must be real existing paths under `src/click/`.
-7. Keep scope focused so a clean implementation modifies 1-3 source files and can be thoroughly tested with 5-10 deterministic pytest cases.
+6. Target files must be real existing paths under `src/click/`. Prefer cleanly modular targets (`termui.py`, `utils.py`, `testing.py`, `shell_completion.py`, `formatting.py`, `types.py`, `parser.py`, `decorators.py`, or `Context` in `core.py`) and avoid fragile features that require `typing.get_type_hints()` over local closures or modifying huge multi-line `Option.__init__` signatures.
+7. Keep scope focused so a clean implementation modifies 1-2 source files and can be thoroughly tested with 4-7 deterministic pytest cases.
 """
 
     feedback = ""
@@ -136,3 +136,62 @@ Hard requirements:
     raise RuntimeError(
         f"Failed to plan {num_tasks} sufficiently diverse features after 3 attempts:\n{feedback}"
     )
+
+
+def plan_replacement_feature(
+    ctx: RepoContext,
+    *,
+    api_key: str,
+    model: str,
+    rejected_ideas: list[FeatureIdea],
+    accepted_ideas: list[FeatureIdea],
+) -> FeatureIdea:
+    """Plan a single fresh orthogonal FeatureIdea when a previous candidate failed synthesis."""
+    used_subsystems = {i.subsystem for i in accepted_ideas}
+    available = [s.value for s in ClickSubsystem if s not in used_subsystems]
+    if not available:
+        available = [s.value for s in ClickSubsystem]
+
+    accepted_txt = "\n".join(
+        f"- {i.task_id} [{i.subsystem.value}]: {i.summary}" for i in accepted_ideas
+    ) or "none"
+    rejected_txt = "\n".join(
+        f"- {i.task_id} [{i.subsystem.value}]: {i.title}" for i in rejected_ideas
+    ) or "none"
+    repo_summary = _format_repo_context_for_prompt(ctx)
+
+    prompt = f"""{repo_summary}
+
+We need ONE replacement feature-development task for {ctx.repo_name} ({ctx.base_ref}).
+
+Already accepted tasks (DO NOT overlap with these subsystems or behaviors):
+{accepted_txt}
+
+Rejected/intractable candidates (DO NOT repeat these):
+{rejected_txt}
+
+Allowed subsystems for this replacement: [{', '.join(available)}].
+
+Hard requirements:
+1. Must be a realistic NEW feature or public behavior extension (NO bug fixes, NO already-existing Click features).
+2. Choose a clean, self-contained feature in one of the allowed subsystems (e.g., `termui.py`, `utils.py`, `testing.py`, `shell_completion.py`, `parser.py`, `decorators.py`, or a `Context` method in `core.py`).
+3. Avoid `typing.get_type_hints()` reflection over local closures and avoid altering 40-line `Option.__init__` signatures.
+4. Ensure deterministic behavior across Linux and Windows with zero network access.
+"""
+    feedback = ""
+    for attempt in range(3):
+        full_prompt = prompt if not feedback else f"{prompt}\n\nFix:\n{feedback}"
+        idea, _ = generate_structured(
+            api_key=api_key,
+            model=model,
+            prompt=full_prompt,
+            response_schema=FeatureIdea,
+            temperature=0.4 if attempt == 0 else 0.2,
+        )
+        combined = accepted_ideas + [idea]
+        violations = audit_diversity(combined, expected_count=len(combined))
+        if idea.task_id not in {r.task_id for r in rejected_ideas} and not violations:
+            return idea
+        feedback = "\n".join(violations) or f"Avoid repeating task_id {idea.task_id}"
+
+    raise RuntimeError(f"Failed to plan valid replacement feature: {feedback}")

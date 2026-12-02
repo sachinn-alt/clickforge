@@ -1,0 +1,40 @@
+schema_version = "1.4"
+artifacts = []
+
+[task]
+name = "clickforge/testing-cli-runner-mixed-stream-assertion"
+version = "0.1.0"
+description = "Extend the Result class produced by CliRunner invocations with a new method that asserts ordered or interleaved output streams, allowing tests to verify the exact chronological interleaving of stdout and stderr emissions."
+keywords = [ "pallets/click", "python", "pytest", "testing", "CLI execution test assertion helpers",]
+[[task.authors]]
+name = "ClickForge Task Factory"
+
+[metadata]
+repository = "https://github.com/pallets/click"
+repo_name = "pallets/click"
+base_ref = "8.5.1"
+base_commit = "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1"
+license = "BSD-3-Clause"
+subsystem = "testing"
+feature_axis = "CLI execution test assertion helpers"
+task_type = "feature_development"
+
+[verifier]
+timeout_sec = 600.0
+collect = []
+
+[verifier.env]
+
+[agent]
+timeout_sec = 600.0
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 600.0
+os = "linux"
+mcp_servers = []
+workdir = "/app"
+
+[environment.env]
+
+[solution.env]

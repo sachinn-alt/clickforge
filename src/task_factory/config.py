@@ -24,7 +24,8 @@ class FactoryConfig:
     num_tasks: int = 5
     max_repair_attempts: int = 3
     run_mutation_tests: bool = True
-    max_mutants_per_task: int = 5
+    max_mutants_per_task: int = 6
+    run_blind_agent_eval: bool = True
     run_harbor_docker: bool = False
     author_name: str = "ClickForge Task Factory"
     max_pass_to_pass_sample: int | None = None

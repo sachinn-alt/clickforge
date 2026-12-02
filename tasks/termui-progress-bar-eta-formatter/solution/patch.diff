@@ -1,0 +1,65 @@
+diff --git a/src/click/_termui_impl.py b/src/click/_termui_impl.py
+index 99ba7f9..bb20eb5 100644
+--- a/src/click/_termui_impl.py
++++ b/src/click/_termui_impl.py
+@@ -59,6 +59,7 @@ class ProgressBar(t.Generic[V]):
+         color: bool | None = None,
+         update_min_steps: int = 1,
+         width: int = 30,
++        eta_format_func: t.Callable[[float], str] | None = None,
+     ) -> None:
+         self.fill_char = fill_char
+         self.empty_char = empty_char
+@@ -85,6 +86,7 @@ class ProgressBar(t.Generic[V]):
+         self._completed_intervals = 0
+         self.width: int = width
+         self.autowidth: bool = width == 0
++        self.eta_format_func = eta_format_func
+ 
+         if length is None:
+             from operator import length_hint
+@@ -172,6 +174,8 @@ class ProgressBar(t.Generic[V]):
+         return 0.0
+ 
+     def format_eta(self) -> str:
++        if self.eta_format_func is not None and self.eta_known:
++            return self.eta_format_func(self.eta)
+         if self.eta_known:
+             t = int(self.eta)
+             seconds = t % 60
+diff --git a/src/click/termui.py b/src/click/termui.py
+index 8fe0085..1e4e131 100644
+--- a/src/click/termui.py
++++ b/src/click/termui.py
+@@ -416,6 +416,7 @@ def progressbar(
+     file: t.TextIO | None = None,
+     color: bool | None = None,
+     update_min_steps: int = 1,
++    eta_format_func: t.Callable[[float], str] | None = None,
+ ) -> ProgressBar[int]: ...
+ 
+ 
+@@ -437,6 +438,7 @@ def progressbar(
+     file: t.TextIO | None = None,
+     color: bool | None = None,
+     update_min_steps: int = 1,
++    eta_format_func: t.Callable[[float], str] | None = None,
+ ) -> ProgressBar[V]: ...
+ 
+ 
+@@ -457,6 +459,7 @@ def progressbar(
+     file: t.TextIO | None = None,
+     color: bool | None = None,
+     update_min_steps: int = 1,
++    eta_format_func: t.Callable[[float], str] | None = None,
+ ) -> ProgressBar[V]:
+     """This function creates an iterable context manager that can be used
+     to iterate over something while showing a progress bar.  It will
+@@ -596,6 +599,7 @@ def progressbar(
+         width=width,
+         color=color,
+         update_min_steps=update_min_steps,
++        eta_format_func=eta_format_func,
+     )
+ 
+ 

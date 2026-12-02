@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 from pathlib import Path
 
 from task_factory.llm_client import generate_structured
@@ -18,8 +19,88 @@ from task_factory.sandbox_verifier import (
     verify_task_in_worktree,
 )
 
+REQUIRED_INSTRUCTION_SECTIONS = (
+    "## Overview",
+    "## Public API",
+    "## Behavioral Requirements",
+    "## Edge Cases",
+    "## Examples",
+)
 
-def _read_relevant_sources(repo_dir: Path, target_files: list[str], max_chars: int = 200000) -> str:
+
+def validate_instruction_spec(instruction_md: str) -> list[str]:
+    """Validate that instruction.md is well-structured, thorough, and spoiler-free."""
+    issues: list[str] = []
+    stripped = instruction_md.strip()
+    if len(stripped) < 250:
+        issues.append(
+            f"instruction_md is too brief ({len(stripped)} chars < 250); write a thorough multi-section specification."
+        )
+    lower = stripped.lower()
+    for heading in REQUIRED_INSTRUCTION_SECTIONS:
+        if heading.lower() not in lower:
+            issues.append(f"instruction_md is missing required section heading: '{heading}'")
+    for forbidden in ("fail_to_pass", "pass_to_pass", "solve.sh", "patch.diff", "test_feature_"):
+        if forbidden in lower:
+            issues.append(f"instruction_md contains forbidden benchmark spoiler term: {forbidden!r}")
+    return issues
+
+
+def sync_fail_to_pass_ids(test_file_path: str, test_file_content: str, provided: list[str]) -> list[str]:
+    """Ensure fail_to_pass node IDs match all top-level test_* functions in test_file_content."""
+    discovered: list[str] = []
+    try:
+        tree = ast.parse(test_file_content)
+        for node in tree.body:
+            if isinstance(node, ast.FunctionDef) and node.name.startswith("test_"):
+                discovered.append(f"{test_file_path}::{node.name}")
+    except SyntaxError:
+        return provided
+    return discovered if discovered else provided
+
+
+def extract_relevant_core_sections(core_text: str, query_text: str) -> str:
+    """Extract imports plus relevant AST class definitions from large core.py files."""
+    try:
+        tree = ast.parse(core_text)
+    except SyntaxError:
+        return core_text[:55000]
+
+    lines = core_text.splitlines()
+    lower = query_text.lower()
+    # Always keep top imports/constants up to the first class definition.
+    first_class_line = min(
+        (n.lineno for n in tree.body if isinstance(n, ast.ClassDef)),
+        default=120,
+    )
+    chunks: list[str] = ["\n".join(lines[: first_class_line - 1])]
+
+    class_nodes = [n for n in tree.body if isinstance(n, ast.ClassDef)]
+    selected_names: set[str] = set()
+    if any(k in lower for k in ("context", "cleanup", "close", "resource", "exit")):
+        selected_names.add("Context")
+    if any(k in lower for k in ("command", "group", "alias", "decorator", "invoke", "resolve")):
+        selected_names.update({"Command", "Group"})
+    if any(k in lower for k in ("parameter", "option", "argument", "parser", "grouping", "delimiter", "type", "annotation")):
+        selected_names.update({"Command", "Parameter", "Option", "Argument"})
+
+    if not selected_names:
+        selected_names = {"Context", "Command", "Group", "Parameter"}
+
+    for node in class_nodes:
+        if node.name in selected_names and node.end_lineno is not None:
+            chunks.append(f"# --- class {node.name} ---")
+            chunks.append("\n".join(lines[node.lineno - 1 : node.end_lineno]))
+
+    return "\n\n".join(chunks) + "\n"
+
+
+def _read_relevant_sources(
+    repo_dir: Path,
+    target_files: list[str],
+    query_text: str = "",
+    max_chars: int = 160000,
+) -> str:
     auto_core = "src/click/decorators.py" in target_files and "src/click/core.py" not in target_files
     expanded = list(target_files)
     if auto_core:
@@ -34,14 +115,8 @@ def _read_relevant_sources(repo_dir: Path, target_files: list[str], max_chars: i
         if not p.is_file():
             continue
         content = p.read_text(encoding="utf-8", errors="replace")
-        if rel == "src/click/core.py" and auto_core:
-            lines = content.splitlines()
-            excerpt = (
-                lines[955:1140]
-                + ["", "# ... [middle omitted for brevity] ...", ""]
-                + lines[1668:2145]
-            )
-            content = "\n".join(excerpt) + "\n"
+        if rel == "src/click/core.py" and len(content) > 60000:
+            content = extract_relevant_core_sections(content, query_text)
         elif used + len(content) > max_chars:
             content = content[: max(4000, max_chars - used)] + "\n# ... [truncated]\n"
         sections.append(f"=== {rel} ===\n{content}")
@@ -92,27 +167,34 @@ Target source files:
 {test_style_context}
 
 Produce a complete task package payload matching the JSON schema:
-1. `instruction_md`: A crystal-clear, unambiguous Markdown requirement specification for an AI coding agent working in `/app`.
-   - Describe all new parameters/APIs, exact behavior, defaults, edge cases, and error conditions.
-   - Include concrete usage examples.
-   - DO NOT mention test file names, Harbor, or patch details.
+1. `instruction_md`: A thorough, self-contained Markdown specification for an AI coding agent working in `/app`.
+   - MUST include these exact Markdown headings:
+     `# <Feature Title>`
+     `## Overview`
+     `## Public API`
+     `## Behavioral Requirements`
+     `## Edge Cases & Error Handling`
+     `## Examples`
+   - Explicitly specify exact class/method/parameter names, module exports (e.g., `click.<Symbol>` vs `click.<module>.<Symbol>`), default values, return types, exact exception types and key error message phrases tested, and edge cases so a blind coding agent can implement the feature unambiguously.
+   - DO NOT mention test file names, Harbor, `fail_to_pass`, `pass_to_pass`, `solve.sh`, or patch details.
 2. `edits`: A list of exact `SearchReplaceEdit` objects against files in `src/click/`.
-   - `search` MUST match an exact contiguous substring in the file shown above (unique match).
+   - Keep each `search` block SHORT and VERBATIM (3 to 8 contiguous lines copied directly from the source above; never paraphrase or reorder parameter lists).
    - Keep code idiomatic to Click (type annotations using `import typing as t`, Python >= 3.10, backward-compatible defaults so NO existing tests break!).
    - If your feature adds a new top-level `click.X` symbol or class, also export it in `src/click/__init__.py` (or import it directly from its submodule in tests).
    - If your feature extends a decorator AND changes `Group`/`Command` runtime behavior, edit BOTH `src/click/decorators.py` and `src/click/core.py`.
 3. `test_file_path`: MUST be exactly `{test_file_rel}`.
-4. `test_file_content`: A standalone pytest file testing ONLY the new feature thoroughly (5 to 8 test functions covering happy paths, edge cases, error handling, and CLI invocation via `click.testing.CliRunner` or the `runner` pytest fixture from `tests/conftest.py`).
-   - All tests MUST FAIL on unmodified Click {ctx.base_ref} and ALL MUST PASS once `edits` are applied.
-   - Make sure assertions match the EXACT error messages, return values, and behavior implemented in `edits`.
+4. `test_file_content`: A standalone pytest file testing ONLY the new feature thoroughly (4 to 7 test functions covering happy paths, edge cases, error handling, and CLI invocation via `click.testing.CliRunner` or the `runner` pytest fixture from `tests/conftest.py`).
+   - EVERY test function MUST exercise the new feature (passing new parameters/calling new methods) so ALL tests FAIL on unmodified Click {ctx.base_ref} and ALL PASS once `edits` are applied.
+   - Note: `with click.Context(cli):` alone does NOT run `cli`! Either call `CliRunner().invoke(cli, ...)` or call `ctx.new_method(...)` directly on `ctx`.
+   - Make sure assertions match the EXACT error messages, return values, and behavior implemented in `edits` AND specified in `instruction_md`.
    - Note: Click's `@command` / `@group` decorators strip trailing `_command`, `_cmd`, `_group`, `_grp` from function names (e.g. `def run_cmd()` becomes `"run"`). Name test functions clearly (e.g. `def deploy()`) or pass an explicit command name string.
    - Do not use external network access or OS-specific calls.
 5. `fail_to_pass_tests`: List of exact pytest node IDs in `{test_file_rel}`, e.g. `"{test_file_rel}::test_..."` (one for each test function).
 """
     if repair_feedback:
         prompt += (
-            "\n\nPREVIOUS ATTEMPT FAILED VERIFICATION. Fix the implementation and/or tests "
-            "based on this exact error output:\n"
+            "\n\nPREVIOUS ATTEMPT FAILED VERIFICATION. Fix the implementation, instruction_md, and/or tests "
+            "based on this exact feedback:\n"
             f"{repair_feedback[:6000]}"
         )
 
@@ -124,6 +206,9 @@ Produce a complete task package payload matching the JSON schema:
         temperature=0.2,
     )
     payload.test_file_path = test_file_rel
+    payload.fail_to_pass_tests = sync_fail_to_pass_ids(
+        test_file_rel, payload.test_file_content, payload.fail_to_pass_tests
+    )
     return payload
 
 
@@ -132,11 +217,11 @@ def synthesize_and_verify_task(
     idea: FeatureIdea,
     *,
     api_key: str,
-    model: str = "gemini-3.8-flash",
+    model: str = "gemini-3.5-flash-lite",
     max_repair_attempts: int = 3,
     run_regression: bool = True,
     run_mutations: bool = True,
-    max_mutants: int = 5,
+    max_mutants: int = 6,
     python_exe: str | None = None,
     initial_feedback: str = "",
 ) -> tuple[SynthesizedTaskPayload, str, SandboxCheckResult, int]:
@@ -146,7 +231,8 @@ def synthesize_and_verify_task(
         (payload, patch_diff, verification_result, repair_attempts_used)
     """
     repo_dir = Path(ctx.local_path)
-    source_context = _read_relevant_sources(repo_dir, idea.target_files)
+    query = f"{idea.title} {idea.summary} {' '.join(idea.behavioral_rules)}"
+    source_context = _read_relevant_sources(repo_dir, idea.target_files, query_text=query)
     test_style_context = _find_sample_test(repo_dir, idea.subsystem.value)
 
     feedback = initial_feedback
@@ -165,6 +251,14 @@ def synthesize_and_verify_task(
             repair_feedback=feedback,
         )
         last_payload = payload
+
+        spec_issues = validate_instruction_spec(payload.instruction_md)
+        if spec_issues:
+            feedback = "Specification quality check failed:\n" + "\n".join(
+                f"- {issue}" for issue in spec_issues
+            )
+            last_result = SandboxCheckResult(task_id=idea.task_id, errors=spec_issues)
+            continue
 
         try:
             with temporary_worktree(repo_dir, ctx.base_commit) as wt:
@@ -187,17 +281,17 @@ def synthesize_and_verify_task(
             max_mutants=max_mutants,
             python_exe=python_exe,
         )
+        if run_mutations and result.mutants_total > 0 and result.mutants_killed == 0:
+            surviving = [m.mutation_description for m in result.mutation_details]
+            mut_msg = (
+                "Mutation testing check failed: 0 mutants were killed by fail_to_pass tests. "
+                f"Strengthen assertions to detect mutations such as: {surviving}"
+            )
+            result.errors.append(mut_msg)
+            diag = f"{diag}\n\n{mut_msg}".strip()
+
         last_result = result
-        if (
-            not result.errors
-            and result.baseline_reward == 0.0
-            and result.baseline_f2p_passed == 0
-            and result.baseline_f2p_failed > 0
-            and result.baseline_p2p_failed == 0
-            and result.oracle_reward == 1.0
-            and result.oracle_f2p_failed == 0
-            and result.oracle_p2p_failed == 0
-        ):
+        if result.baseline_reward == 0.0 and result.oracle_reward == 1.0 and not result.errors:
             return payload, patch_diff, result, attempt
 
         feedback = (

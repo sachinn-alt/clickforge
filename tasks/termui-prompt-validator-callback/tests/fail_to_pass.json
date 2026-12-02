@@ -1,6 +1,0 @@
-[
-  "tests/test_feature_termui_prompt_validator_callback.py::test_prompt_validator_success",
-  "tests/test_feature_termui_prompt_validator_callback.py::test_prompt_validator_usage_error",
-  "tests/test_feature_termui_prompt_validator_callback.py::test_prompt_validator_transformation",
-  "tests/test_feature_termui_prompt_validator_callback.py::test_prompt_validator_with_confirmation"
-]

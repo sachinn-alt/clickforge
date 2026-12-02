@@ -1,0 +1,32 @@
+diff --git a/src/click/testing.py b/src/click/testing.py
+index 58696e9..3aaee0e 100644
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -309,6 +309,27 @@ class Result:
+             "\r\n", "\n"
+         )
+ 
++    def assert_output(self, expected: str | bytes, ordered: bool = True) -> None:
++        """Asserts that the captured mixed stream output matches the expected output."""
++        if isinstance(expected, bytes):
++            expected_str = expected.decode(self.runner.charset, "replace").replace("\r\n", "\n")
++        elif isinstance(expected, str):
++            expected_str = expected.replace("\r\n", "\n")
++        else:
++            raise TypeError(f"Expected str or bytes, got {type(expected).__name__}")
++
++        actual = self.output
++        if ordered:
++            if actual != expected_str:
++                raise AssertionError(
++                    f"Output mismatch.\nExpected:\n{expected_str!r}\nActual:\n{actual!r}"
++                )
++        else:
++            if expected_str not in actual:
++                raise AssertionError(
++                    f"Expected output pattern {expected_str!r} not found in actual output:\n{actual!r}"
++                )
++
+     def __repr__(self) -> str:
+         exc_str = repr(self.exception) if self.exception else "okay"
+         return f"<{type(self).__name__} {exc_str}>"

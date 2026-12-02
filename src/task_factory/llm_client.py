@@ -16,10 +16,9 @@ T = TypeVar("T", bound=BaseModel)
 
 DEFAULT_MODEL_CHAIN = [
     "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
     "gemini-3.8-flash",
     "gemini-3.7-flash",
-    "gemini-3.6-flash",
-    "gemini-3.1-flash-lite",
 ]
 
 
@@ -48,7 +47,7 @@ def generate_structured(
     prompt: str,
     response_schema: type[T],
     temperature: float = 0.2,
-    timeout_ms: int = 45_000,
+    timeout_ms: int = 75_000,
 ) -> tuple[T, str]:
     """Call Gemini structured JSON generation with model & key failover.
 

@@ -121,6 +121,11 @@ class SandboxCheckResult(BaseModel):
     mutants_killed: int = 0
     mutation_score: float = 0.0
     mutation_details: list[MutationResult] = Field(default_factory=list)
+    blind_agent_reward: float | None = None
+    blind_agent_f2p_passed: int = 0
+    blind_agent_f2p_total: int = 0
+    blind_agent_p2p_failed: int = 0
+    blind_agent_notes: str = ""
     errors: list[str] = Field(default_factory=list)
 
     @property

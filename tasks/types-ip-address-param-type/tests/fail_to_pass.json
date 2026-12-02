@@ -1,8 +1,0 @@
-[
-  "tests/test_feature_types_ip_address_param_type.py::test_ip_address_type_valid_ipv4",
-  "tests/test_feature_types_ip_address_param_type.py::test_ip_address_type_valid_ipv6",
-  "tests/test_feature_types_ip_address_param_type.py::test_ip_address_type_allow_ipv6_false",
-  "tests/test_feature_types_ip_address_param_type.py::test_ip_address_type_invalid",
-  "tests/test_feature_types_ip_address_param_type.py::test_ip_address_cli",
-  "tests/test_feature_types_ip_address_param_type.py::test_ip_address_object_passthrough_and_singleton"
-]

@@ -8,26 +8,33 @@ from pathlib import Path
 
 import pytest
 
+from task_factory import agent_evaluator
+from task_factory.agent_evaluator import BlindAgentSolution, evaluate_task_with_blind_agent
 from task_factory.diversity_planner import audit_diversity
 from task_factory.harbor_packager import (
-    build_task_toml,
     package_harbor_task,
     validate_harbor_package,
 )
 from task_factory.models import (
     ClickSubsystem,
     FeatureIdea,
+    GeneratedTaskRecord,
+    MutationResult,
     RepoContext,
+    SandboxCheckResult,
     SearchReplaceEdit,
     SynthesizedTaskPayload,
 )
 from task_factory.repo_analyzer import index_python_modules
+from task_factory.report_generator import compute_pairwise_jaccard, generate_html_report
 from task_factory.sandbox_verifier import (
     EditApplicationError,
     apply_edits_and_diff,
     compute_harbor_reward,
+    generate_ast_mutants,
     verify_task_in_worktree,
 )
+from task_factory.task_synthesizer import sync_fail_to_pass_ids, validate_instruction_spec
 
 
 def _sample_ctx(local_path: str = "/tmp/click") -> RepoContext:
@@ -42,7 +49,10 @@ def _sample_ctx(local_path: str = "/tmp/click") -> RepoContext:
     )
 
 
-def _sample_idea(task_id: str = "help-json-export", subsystem: ClickSubsystem = ClickSubsystem.FORMATTING) -> FeatureIdea:
+def _sample_idea(
+    task_id: str = "help-json-export",
+    subsystem: ClickSubsystem = ClickSubsystem.FORMATTING,
+) -> FeatureIdea:
     return FeatureIdea(
         task_id=task_id,
         title="Add JSON help formatter export",
@@ -55,6 +65,17 @@ def _sample_idea(task_id: str = "help-json-export", subsystem: ClickSubsystem = 
             "Include command usage, options, and nested sections cleanly.",
         ],
         non_overlap_rationale="Only touches HelpFormatter output serialization.",
+    )
+
+
+def _rich_instruction(title: str = "Feature: JSON Help Export") -> str:
+    return (
+        f"# {title}\n\n"
+        "## Overview\nAdd `HelpFormatter.as_json()` to serialize recorded help sections.\n\n"
+        "## Public API\n- `HelpFormatter.as_json(indent: int | None = None) -> str`\n\n"
+        "## Behavioral Requirements\n- Serialize sections deterministically as JSON.\n\n"
+        "## Edge Cases & Error Handling\n- Empty buffer returns `{}`.\n\n"
+        "## Examples\n```python\nformatter.as_json()\n```\n"
     )
 
 
@@ -124,15 +145,41 @@ def test_compute_harbor_reward_formula() -> None:
     assert compute_harbor_reward(0, 5, 0) == 0.0
     assert compute_harbor_reward(3, 5, 0) == 0.6
     assert compute_harbor_reward(5, 5, 0) == 1.0
-    # Any regression failure forces 0.0 regardless of passing feature tests
     assert compute_harbor_reward(5, 5, 1) == 0.0
+
+
+def test_validate_instruction_spec_and_sync_ids() -> None:
+    assert validate_instruction_spec(_rich_instruction()) == []
+    bad = validate_instruction_spec("Short text mentioning fail_to_pass.")
+    assert len(bad) >= 3
+
+    code = "def helper(): pass\ndef test_alpha(): pass\ndef test_beta(): pass\n"
+    synced = sync_fail_to_pass_ids("tests/test_x.py", code, ["tests/test_x.py::test_alpha"])
+    assert synced == ["tests/test_x.py::test_alpha", "tests/test_x.py::test_beta"]
+
+
+def test_generate_ast_mutants_produces_valid_python() -> None:
+    src = (
+        "def check(x: int, flag: bool = False) -> int:\n"
+        "    if x > 0 and flag:\n"
+        "        return x + 1\n"
+        "    return 0\n"
+    )
+    mutants = generate_ast_mutants(src, "src/mod.py", {2, 3})
+    descs = {m.description for m in mutants}
+    assert any("Flip comparison" in d for d in descs)
+    assert any("Mutate boolean 'and'" in d for d in descs)
+    assert any("Replace return value" in d for d in descs)
+    for m in mutants:
+        mutated = src[: m.start_char] + m.replacement + src[m.end_char :]
+        compile(mutated, "<mutant>", "exec")
 
 
 def test_harbor_packaging_and_native_validation(tmp_path: Path) -> None:
     ctx = _sample_ctx()
     idea = _sample_idea()
     payload = SynthesizedTaskPayload(
-        instruction_md="# Feature: JSON Help Export\nImplement `HelpFormatter.as_json()`.",
+        instruction_md=_rich_instruction(),
         edits=[
             SearchReplaceEdit(
                 file_path="src/click/formatting.py",
@@ -141,7 +188,7 @@ def test_harbor_packaging_and_native_validation(tmp_path: Path) -> None:
             )
         ],
         test_file_path="tests/test_feature_help_json_export.py",
-        test_file_content="def test_one(): assert True\ndef test_two(): assert True\ndef test_three(): assert True\n",
+        test_file_content="def test_one(): assert True\ndef test_two(): assert True\ndef test_three(): assert True\ndef test_four(): assert True\n",
         fail_to_pass_tests=[
             "tests/test_feature_help_json_export.py::test_one",
             "tests/test_feature_help_json_export.py::test_two",
@@ -157,16 +204,17 @@ def test_harbor_packaging_and_native_validation(tmp_path: Path) -> None:
     assert 'schema_version = "1.4"' in toml_text
     assert "\r\n" not in (task_dir / "solution" / "solve.sh").read_text(encoding="utf-8")
     assert "\r\n" not in (task_dir / "tests" / "test.sh").read_text(encoding="utf-8")
+    assert "less" in (task_dir / "environment" / "Dockerfile").read_text(encoding="utf-8")
 
     f2p = json.loads((task_dir / "tests" / "fail_to_pass.json").read_text(encoding="utf-8"))
-    assert len(f2p) == 3
+    assert len(f2p) == 4
     p2p = json.loads((task_dir / "tests" / "pass_to_pass.json").read_text(encoding="utf-8"))
     assert p2p == ctx.pass_to_pass_tests
 
 
-def test_worktree_verification_and_mutation_testing(tmp_path: Path) -> None:
-    # Spin up a minimal local git repo mimicking src/click layout to test
-    # edit application, baseline failure, oracle pass, and mutant killing.
+def test_worktree_verification_ast_mutation_and_blind_agent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     repo = tmp_path / "mini_repo"
     (repo / "src" / "mini").mkdir(parents=True)
     (repo / "tests").mkdir(parents=True)
@@ -198,7 +246,7 @@ def test_worktree_verification_and_mutation_testing(tmp_path: Path) -> None:
             search="def greet(name: str) -> str:\n    return f'hi {name}'",
             replace=(
                 "def greet(name: str, excited: bool = False) -> str:\n"
-                "    if excited == True:\n"
+                "    if excited:\n"
                 "        return f'hi {name}!'\n"
                 "    return f'hi {name}'"
             ),
@@ -210,7 +258,8 @@ def test_worktree_verification_and_mutation_testing(tmp_path: Path) -> None:
     feature_test = (
         "from mini import greet\n\n"
         "def test_excited_true():\n    assert greet('ada', excited=True) == 'hi ada!'\n\n"
-        "def test_excited_false():\n    assert greet('ada', excited=False) == 'hi ada'\n"
+        "def test_excited_false():\n    assert greet('ada', excited=False) == 'hi ada'\n\n"
+        "def test_excited_empty():\n    assert greet('', excited=True) == 'hi !'\n"
     )
     res, diag = verify_task_in_worktree(
         repo,
@@ -221,17 +270,71 @@ def test_worktree_verification_and_mutation_testing(tmp_path: Path) -> None:
         feature_test,
         run_regression=True,
         run_mutations=True,
-        max_mutants=3,
+        max_mutants=5,
     )
     assert res.errors == [], diag
     assert res.baseline_reward == 0.0
-    assert res.baseline_f2p_failed == 2
+    assert res.baseline_f2p_failed == 3
     assert res.baseline_p2p_failed == 0
     assert res.oracle_reward == 1.0
-    assert res.oracle_f2p_passed == 2
+    assert res.oracle_f2p_passed == 3
     assert res.oracle_p2p_passed == 1
-    assert res.mutants_total >= 1
-    assert res.mutants_killed >= 1
+    assert res.mutants_total >= 2
+    assert res.mutants_killed >= 2
+
+    # Package and run blind agent evaluator with stubbed LLM response.
+    task_root = tmp_path / "out_tasks"
+    idea = _sample_idea("excited-greet", ClickSubsystem.CORE)
+    payload = SynthesizedTaskPayload(
+        instruction_md=_rich_instruction("Excited Greet"),
+        edits=edits,
+        test_file_path="tests/test_feature_excited.py",
+        test_file_content=feature_test,
+        fail_to_pass_tests=[
+            "tests/test_feature_excited.py::test_excited_true",
+            "tests/test_feature_excited.py::test_excited_false",
+            "tests/test_feature_excited.py::test_excited_empty",
+        ],
+    )
+    task_dir = package_harbor_task(task_root, _sample_ctx(str(repo)), idea, payload, patch_diff)
+
+    monkeypatch.setattr(
+        agent_evaluator,
+        "generate_structured",
+        lambda **kwargs: (BlindAgentSolution(reasoning="ok", edits=edits), "mock-model"),
+    )
+    ctx = RepoContext(
+        repo_url="https://example.com/mini",
+        repo_name="mini/mini",
+        local_path=str(repo),
+        base_ref="HEAD",
+        base_commit=commit,
+    )
+    b_rew, b_pass, b_tot, b_p2p, _ = evaluate_task_with_blind_agent(
+        ctx, task_dir, api_key="fake"
+    )
+    assert b_rew == 1.0
+    assert b_pass == 3
+    assert b_tot == 3
+    assert b_p2p == 0
+
+    res.harbor_schema_valid = True
+    res.blind_agent_reward = b_rew
+    res.blind_agent_f2p_passed = b_pass
+    res.blind_agent_f2p_total = b_tot
+    records = [
+        GeneratedTaskRecord(
+            idea=idea,
+            task_dir=str(task_dir),
+            patch_diff=patch_diff,
+            verification=res,
+        )
+    ]
+    assert compute_pairwise_jaccard(records) == [[1.0]]
+    html_path = generate_html_report(tmp_path / "report.html", ctx, records)
+    html_txt = html_path.read_text(encoding="utf-8")
+    assert "ClickForge" in html_txt
+    assert "excited-greet" in html_txt
 
 
 def test_apply_edits_raises_on_missing_search(tmp_path: Path) -> None:

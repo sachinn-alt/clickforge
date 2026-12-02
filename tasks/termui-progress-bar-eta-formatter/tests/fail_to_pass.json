@@ -1,0 +1,5 @@
+[
+  "tests/test_feature_termui_progress_bar_eta_formatter.py::test_progressbar_custom_eta_formatter",
+  "tests/test_feature_termui_progress_bar_eta_formatter.py::test_progressbar_default_eta_formatter_when_none",
+  "tests/test_feature_termui_progress_bar_eta_formatter.py::test_progressbar_eta_formatter_callable_called"
+]

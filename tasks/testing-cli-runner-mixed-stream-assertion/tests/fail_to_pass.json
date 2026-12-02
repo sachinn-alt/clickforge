@@ -1,0 +1,6 @@
+[
+  "tests/test_feature_testing_cli_runner_mixed_stream_assertion.py::test_mixed_stream_assertion_happy_path",
+  "tests/test_feature_testing_cli_runner_mixed_stream_assertion.py::test_mixed_stream_assertion_mismatch",
+  "tests/test_feature_testing_cli_runner_mixed_stream_assertion.py::test_mixed_stream_assertion_type_error",
+  "tests/test_feature_testing_cli_runner_mixed_stream_assertion.py::test_mixed_stream_assertion_unordered"
+]

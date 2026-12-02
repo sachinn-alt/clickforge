@@ -1,0 +1,40 @@
+schema_version = "1.4"
+artifacts = []
+
+[task]
+name = "clickforge/termui-progress-bar-eta-formatter"
+version = "0.1.0"
+description = "Extend the ProgressBar class and progressbar termui function to accept an optional eta_format_func callback parameter, allowing developers to customize how the estimated time remaining is formatted and rendered in the progress bar output."
+keywords = [ "pallets/click", "python", "pytest", "termui", "progress bar display and formatting",]
+[[task.authors]]
+name = "ClickForge Task Factory"
+
+[metadata]
+repository = "https://github.com/pallets/click"
+repo_name = "pallets/click"
+base_ref = "8.5.1"
+base_commit = "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1"
+license = "BSD-3-Clause"
+subsystem = "termui"
+feature_axis = "progress bar display and formatting"
+task_type = "feature_development"
+
+[verifier]
+timeout_sec = 600.0
+collect = []
+
+[verifier.env]
+
+[agent]
+timeout_sec = 600.0
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 600.0
+os = "linux"
+mcp_servers = []
+workdir = "/app"
+
+[environment.env]
+
+[solution.env]

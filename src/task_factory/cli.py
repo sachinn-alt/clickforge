@@ -4,20 +4,32 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+from task_factory.agent_evaluator import evaluate_task_with_blind_agent
 from task_factory.config import FactoryConfig
-from task_factory.diversity_planner import audit_diversity, plan_diverse_features
+from task_factory.diversity_planner import (
+    audit_diversity,
+    plan_diverse_features,
+    plan_replacement_feature,
+)
 from task_factory.harbor_packager import (
     is_docker_available,
     package_harbor_task,
     run_harbor_cli_checks,
     validate_harbor_package,
 )
-from task_factory.models import GeneratedTaskRecord, RepoContext, SandboxCheckResult
+from task_factory.models import (
+    FeatureIdea,
+    GeneratedTaskRecord,
+    RepoContext,
+    SandboxCheckResult,
+)
 from task_factory.repo_analyzer import analyze_repository
+from task_factory.report_generator import generate_html_report
 from task_factory.sandbox_verifier import verify_task_in_worktree
 from task_factory.task_synthesizer import synthesize_and_verify_task
 
@@ -49,8 +61,8 @@ def _write_evidence_summary(
         f"- **Baseline Regression Suite:** {ctx.baseline_passed} passed, {ctx.baseline_skipped} skipped",
         f"- **Generated Tasks:** {len(records)}",
         "",
-        "| Task ID | Subsystem | Feature Axis | Harbor Valid | Baseline (`nop`) | Oracle | Mutation Kill | Repairs |",
-        "| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: |",
+        "| Task ID | Subsystem | Feature Axis | Harbor Valid | Baseline (`nop`) | Oracle | AST Mutation Kill | Blind Agent | Repairs |",
+        "| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
     for r in records:
         v = r.verification
@@ -59,16 +71,22 @@ def _write_evidence_summary(
             if v.mutants_total > 0
             else "n/a"
         )
+        agent_str = (
+            f"{v.blind_agent_reward:.2f} ({v.blind_agent_f2p_passed}/{v.blind_agent_f2p_total})"
+            if v.blind_agent_reward is not None
+            else "n/a"
+        )
         lines.append(
             f"| `{r.idea.task_id}` | `{r.idea.subsystem.value}` | {r.idea.feature_axis} | "
             f"{'PASS' if v.harbor_schema_valid else 'FAIL'} | "
             f"{v.baseline_reward:.1f} ({v.baseline_f2p_failed} fail) | "
             f"{v.oracle_reward:.1f} ({v.oracle_f2p_passed} pass) | "
-            f"{mut_str} | {r.repair_attempts} |"
+            f"{mut_str} | {agent_str} | {r.repair_attempts} |"
         )
     (evidence_dir / "VALIDATION_SUMMARY.md").write_text(
         "\n".join(lines) + "\n", encoding="utf-8", newline="\n"
     )
+    generate_html_report(evidence_dir / "report.html", ctx, records)
 
 
 def run_factory(config: FactoryConfig) -> list[GeneratedTaskRecord]:
@@ -106,39 +124,90 @@ def run_factory(config: FactoryConfig) -> list[GeneratedTaskRecord]:
 
     docker_ok = config.run_harbor_docker and is_docker_available()
     records: list[GeneratedTaskRecord] = []
+    rejected: list[FeatureIdea] = []
 
     print("[3/4] Synthesizing, verifying, mutation-testing, and packaging tasks...")
-    for idx, idea in enumerate(ideas, start=1):
-        print(f"  --> ({idx}/{len(ideas)}) Synthesizing {idea.task_id}...")
-        payload, patch_diff, verification, repairs = synthesize_and_verify_task(
-            ctx,
-            idea,
-            api_key=api_key,
-            model=config.gemini_model,
-            max_repair_attempts=config.max_repair_attempts,
-            run_mutations=config.run_mutation_tests,
-            max_mutants=config.max_mutants_per_task,
-        )
-        task_dir = package_harbor_task(
-            config.output_dir,
-            ctx,
-            idea,
-            payload,
-            patch_diff,
-            author_name=config.author_name,
-        )
-        verification.harbor_schema_valid = validate_harbor_package(task_dir)
+    for idx, initial_idea in enumerate(ideas, start=1):
+        current_idea = initial_idea
+        accepted_ideas = [r.idea for r in records]
+        for resample_idx in range(3):
+            print(f"  --> ({idx}/{len(ideas)}) Synthesizing {current_idea.task_id}...")
+            try:
+                payload, patch_diff, verification, repairs = synthesize_and_verify_task(
+                    ctx,
+                    current_idea,
+                    api_key=api_key,
+                    model=config.gemini_model,
+                    max_repair_attempts=config.max_repair_attempts,
+                    run_mutations=config.run_mutation_tests,
+                    max_mutants=config.max_mutants_per_task,
+                )
+            except Exception as exc:  # noqa: BLE001
+                verification = SandboxCheckResult(task_id=current_idea.task_id, errors=[str(exc)])
+                patch_diff = ""
+                repairs = config.max_repair_attempts
+                payload = None
+
+            if payload is not None and verification.baseline_reward == 0.0 and verification.oracle_reward == 1.0 and not verification.errors:
+                task_dir = package_harbor_task(
+                    config.output_dir,
+                    ctx,
+                    current_idea,
+                    payload,
+                    patch_diff,
+                    author_name=config.author_name,
+                )
+                verification.harbor_schema_valid = validate_harbor_package(task_dir)
+                break
+
+            if resample_idx < 2:
+                print(f"      [resample] {current_idea.task_id} failed verification; planning replacement...")
+                rejected.append(current_idea)
+                current_idea = plan_replacement_feature(
+                    ctx,
+                    api_key=api_key,
+                    model=config.gemini_model,
+                    rejected_ideas=rejected,
+                    accepted_ideas=accepted_ideas,
+                )
+                continue
+
+            if payload is not None:
+                task_dir = package_harbor_task(
+                    config.output_dir,
+                    ctx,
+                    current_idea,
+                    payload,
+                    patch_diff,
+                    author_name=config.author_name,
+                )
+                verification.harbor_schema_valid = validate_harbor_package(task_dir)
+            else:
+                task_dir = config.output_dir / current_idea.task_id
+
+        if config.run_blind_agent_eval and verification.passed_matrix:
+            b_rew, b_pass, b_tot, b_p2p_fail, b_notes = evaluate_task_with_blind_agent(
+                ctx,
+                task_dir,
+                api_key=api_key,
+                model=config.gemini_model,
+            )
+            verification.blind_agent_reward = b_rew
+            verification.blind_agent_f2p_passed = b_pass
+            verification.blind_agent_f2p_total = b_tot
+            verification.blind_agent_p2p_failed = b_p2p_fail
+            verification.blind_agent_notes = b_notes
 
         nop_reward = None
         oracle_reward = None
-        if docker_ok:
+        if docker_ok and verification.harbor_schema_valid:
             harbor_res = run_harbor_cli_checks(task_dir, config.evidence_dir / "harbor_runs")
             nop_reward = harbor_res["nop"]["reward"]
             oracle_reward = harbor_res["oracle"]["reward"]
 
         records.append(
             GeneratedTaskRecord(
-                idea=idea,
+                idea=current_idea,
                 task_dir=str(task_dir),
                 patch_diff=patch_diff,
                 repair_attempts=repairs,
@@ -147,19 +216,24 @@ def run_factory(config: FactoryConfig) -> list[GeneratedTaskRecord]:
                 harbor_oracle_reward=oracle_reward,
             )
         )
+        agent_msg = (
+            f", blind_agent={verification.blind_agent_reward:.2f}"
+            if verification.blind_agent_reward is not None
+            else ""
+        )
         print(
             f"      Done: baseline={verification.baseline_reward:.1f}, "
             f"oracle={verification.oracle_reward:.1f}, "
-            f"mutants={verification.mutants_killed}/{verification.mutants_total}, "
-            f"repairs={repairs}"
+            f"mutants={verification.mutants_killed}/{verification.mutants_total}"
+            f"{agent_msg}, repairs={repairs}"
         )
 
-    print("[4/4] Writing validation evidence report...")
+    print("[4/4] Writing validation evidence report (JSON, Markdown, HTML)...")
     _write_evidence_summary(config.evidence_dir, ctx, records)
     return records
 
 
-def repair_failed_tasks(config: FactoryConfig) -> list[GeneratedTaskRecord]:
+def repair_failed_tasks(config: FactoryConfig, *, fresh: bool = False) -> list[GeneratedTaskRecord]:
     """Re-synthesize only failed tasks from validation_report.json, keeping passing tasks."""
     config.resolve_paths()
     report_path = config.evidence_dir / "validation_report.json"
@@ -175,6 +249,9 @@ def repair_failed_tasks(config: FactoryConfig) -> list[GeneratedTaskRecord]:
     report_data = json.loads(report_path.read_text(encoding="utf-8"))
     existing_records = [GeneratedTaskRecord.model_validate(t) for t in report_data["tasks"]]
     updated: list[GeneratedTaskRecord] = []
+    rejected: list[FeatureIdea] = [
+        r.idea for r in existing_records if not r.verification.passed_matrix
+    ]
 
     for idx, rec in enumerate(existing_records, start=1):
         if rec.verification.passed_matrix:
@@ -182,37 +259,99 @@ def repair_failed_tasks(config: FactoryConfig) -> list[GeneratedTaskRecord]:
             updated.append(rec)
             continue
 
-        print(f"  --> ({idx}/{len(existing_records)}) Repairing failed task {rec.idea.task_id}...")
-        prev_test_path = Path(rec.task_dir) / "tests" / f"test_feature_{rec.idea.task_id.replace('-', '_')}.py"
-        prev_test = prev_test_path.read_text(encoding="utf-8") if prev_test_path.is_file() else ""
-        seed_feedback = (
-            "Previous attempt failed verification:\n"
-            + "\n".join(rec.verification.errors)
-            + f"\n\nPrevious patch_diff:\n{rec.patch_diff[:4000]}"
-            + f"\n\nPrevious test_file_content:\n{prev_test[:4000]}"
-        )
-        payload, patch_diff, verification, repairs = synthesize_and_verify_task(
-            ctx,
-            rec.idea,
-            api_key=api_key,
-            model=config.gemini_model,
-            max_repair_attempts=config.max_repair_attempts,
-            run_mutations=config.run_mutation_tests,
-            max_mutants=config.max_mutants_per_task,
-            initial_feedback=seed_feedback,
-        )
-        task_dir = package_harbor_task(
-            config.output_dir,
-            ctx,
-            rec.idea,
-            payload,
-            patch_diff,
-            author_name=config.author_name,
-        )
-        verification.harbor_schema_valid = validate_harbor_package(task_dir)
+        accepted_ideas = [r.idea for r in updated] + [
+            r.idea for r in existing_records[idx:] if r.verification.passed_matrix
+        ]
+        current_idea = rec.idea
+        old_dir = Path(rec.task_dir)
+
+        for resample_idx in range(3):
+            print(f"  --> ({idx}/{len(existing_records)}) Repairing task {current_idea.task_id}...")
+            if fresh or resample_idx > 0:
+                seed_feedback = ""
+            else:
+                prev_test_path = old_dir / "tests" / f"test_feature_{current_idea.task_id.replace('-', '_')}.py"
+                prev_test = prev_test_path.read_text(encoding="utf-8") if prev_test_path.is_file() else ""
+                seed_feedback = (
+                    "Previous attempt failed verification:\n"
+                    + "\n".join(rec.verification.errors)
+                    + f"\n\nPrevious patch_diff:\n{rec.patch_diff[:4000]}"
+                    + f"\n\nPrevious test_file_content:\n{prev_test[:4000]}"
+                )
+            try:
+                payload, patch_diff, verification, repairs = synthesize_and_verify_task(
+                    ctx,
+                    current_idea,
+                    api_key=api_key,
+                    model=config.gemini_model,
+                    max_repair_attempts=config.max_repair_attempts,
+                    run_mutations=config.run_mutation_tests,
+                    max_mutants=config.max_mutants_per_task,
+                    initial_feedback=seed_feedback,
+                )
+            except Exception as exc:  # noqa: BLE001
+                verification = SandboxCheckResult(task_id=current_idea.task_id, errors=[str(exc)])
+                patch_diff = ""
+                repairs = config.max_repair_attempts
+                payload = None
+
+            if payload is not None and verification.baseline_reward == 0.0 and verification.oracle_reward == 1.0 and not verification.errors:
+                if old_dir.exists() and old_dir.name != current_idea.task_id:
+                    shutil.rmtree(old_dir, ignore_errors=True)
+                task_dir = package_harbor_task(
+                    config.output_dir,
+                    ctx,
+                    current_idea,
+                    payload,
+                    patch_diff,
+                    author_name=config.author_name,
+                )
+                verification.harbor_schema_valid = validate_harbor_package(task_dir)
+                break
+
+            if resample_idx < 2:
+                print(f"      [resample] {current_idea.task_id} failed; planning replacement...")
+                if old_dir.exists() and current_idea.task_id == old_dir.name:
+                    shutil.rmtree(old_dir, ignore_errors=True)
+                rejected.append(current_idea)
+                current_idea = plan_replacement_feature(
+                    ctx,
+                    api_key=api_key,
+                    model=config.gemini_model,
+                    rejected_ideas=rejected,
+                    accepted_ideas=accepted_ideas,
+                )
+                continue
+
+            if payload is not None:
+                task_dir = package_harbor_task(
+                    config.output_dir,
+                    ctx,
+                    current_idea,
+                    payload,
+                    patch_diff,
+                    author_name=config.author_name,
+                )
+                verification.harbor_schema_valid = validate_harbor_package(task_dir)
+            else:
+                task_dir = config.output_dir / current_idea.task_id
+
+        if config.run_blind_agent_eval and verification.passed_matrix:
+            b_rew, b_pass, b_tot, b_p2p_fail, b_notes = evaluate_task_with_blind_agent(
+                ctx,
+                task_dir,
+                api_key=api_key,
+                model=config.gemini_model,
+            )
+            verification.blind_agent_reward = b_rew
+            verification.blind_agent_f2p_passed = b_pass
+            verification.blind_agent_f2p_total = b_tot
+            verification.blind_agent_p2p_failed = b_p2p_fail
+            verification.blind_agent_notes = b_notes
+
         updated.append(
             GeneratedTaskRecord(
-                idea=rec.idea,
+                idea=current_idea,
                 task_dir=str(task_dir),
                 patch_diff=patch_diff,
                 repair_attempts=repairs,
@@ -228,6 +367,41 @@ def repair_failed_tasks(config: FactoryConfig) -> list[GeneratedTaskRecord]:
 
     _write_evidence_summary(config.evidence_dir, ctx, updated)
     return updated
+
+
+def run_blind_agent_eval_suite(config: FactoryConfig) -> list[GeneratedTaskRecord]:
+    """Run blind-agent solvability evaluation on all tasks in validation_report.json."""
+    config.resolve_paths()
+    report_path = config.evidence_dir / "validation_report.json"
+    ctx_path = config.evidence_dir / "repo_context.json"
+    if not report_path.is_file() or not ctx_path.is_file():
+        raise FileNotFoundError("Missing validation_report.json or repo_context.json.")
+
+    api_key = config.resolve_gemini_api_key()
+    if not api_key:
+        raise RuntimeError("No Gemini API key found.")
+
+    ctx = RepoContext.model_validate_json(ctx_path.read_text(encoding="utf-8"))
+    report_data = json.loads(report_path.read_text(encoding="utf-8"))
+    records = [GeneratedTaskRecord.model_validate(t) for t in report_data["tasks"]]
+
+    for idx, rec in enumerate(records, start=1):
+        print(f"  --> ({idx}/{len(records)}) Blind agent solving {rec.idea.task_id}...")
+        b_rew, b_pass, b_tot, b_p2p_fail, b_notes = evaluate_task_with_blind_agent(
+            ctx,
+            Path(rec.task_dir),
+            api_key=api_key,
+            model=config.gemini_model,
+        )
+        rec.verification.blind_agent_reward = b_rew
+        rec.verification.blind_agent_f2p_passed = b_pass
+        rec.verification.blind_agent_f2p_total = b_tot
+        rec.verification.blind_agent_p2p_failed = b_p2p_fail
+        rec.verification.blind_agent_notes = b_notes
+        print(f"      Blind Agent reward={b_rew:.2f} ({b_notes})")
+
+    _write_evidence_summary(config.evidence_dir, ctx, records)
+    return records
 
 
 def verify_existing_tasks(config: FactoryConfig) -> list[SandboxCheckResult]:
@@ -281,7 +455,21 @@ def verify_existing_tasks(config: FactoryConfig) -> list[SandboxCheckResult]:
         for raw in report_data.get("tasks", []):
             rec = GeneratedTaskRecord.model_validate(raw)
             if rec.idea.task_id in by_id:
+                prev_agent = (
+                    rec.verification.blind_agent_reward,
+                    rec.verification.blind_agent_f2p_passed,
+                    rec.verification.blind_agent_f2p_total,
+                    rec.verification.blind_agent_p2p_failed,
+                    rec.verification.blind_agent_notes,
+                )
                 rec.verification = by_id[rec.idea.task_id]
+                (
+                    rec.verification.blind_agent_reward,
+                    rec.verification.blind_agent_f2p_passed,
+                    rec.verification.blind_agent_f2p_total,
+                    rec.verification.blind_agent_p2p_failed,
+                    rec.verification.blind_agent_notes,
+                ) = prev_agent
             updated_records.append(rec)
         _write_evidence_summary(config.evidence_dir, full_ctx, updated_records)
 
@@ -304,6 +492,7 @@ def build_parser() -> argparse.ArgumentParser:
     run_p.add_argument("--model", default="gemini-3.5-flash-lite")
     run_p.add_argument("--max-repairs", type=int, default=3)
     run_p.add_argument("--no-mutations", action="store_true")
+    run_p.add_argument("--no-eval-agent", action="store_true")
     run_p.add_argument("--harbor-docker", action="store_true")
 
     ana_p = sub.add_parser("analyze", help="Clone/verify baseline commit and index AST symbols")
@@ -328,6 +517,15 @@ def build_parser() -> argparse.ArgumentParser:
     rep_p.add_argument("--model", default="gemini-3.5-flash-lite")
     rep_p.add_argument("--max-repairs", type=int, default=4)
     rep_p.add_argument("--no-mutations", action="store_true")
+    rep_p.add_argument("--no-eval-agent", action="store_true")
+    rep_p.add_argument("--fresh", action="store_true")
+
+    ev_p = sub.add_parser("eval-agent", help="Run blind agent solvability check across tasks")
+    ev_p.add_argument("--repo-path", type=Path, default=Path("repos/click"))
+    ev_p.add_argument("--base-ref", default="8.5.1")
+    ev_p.add_argument("--tasks-dir", type=Path, default=Path("tasks"))
+    ev_p.add_argument("--evidence-dir", type=Path, default=Path("validation_evidence"))
+    ev_p.add_argument("--model", default="gemini-3.5-flash-lite")
 
     return parser
 
@@ -376,10 +574,22 @@ def main(argv: list[str] | None = None) -> int:
             gemini_model=args.model,
             max_repair_attempts=args.max_repairs,
             run_mutation_tests=not args.no_mutations,
+            run_blind_agent_eval=not args.no_eval_agent,
         )
-        records = repair_failed_tasks(cfg)
+        records = repair_failed_tasks(cfg, fresh=args.fresh)
         all_ok = all(r.verification.passed_matrix for r in records)
         return 0 if all_ok else 1
+
+    if args.command == "eval-agent":
+        cfg = FactoryConfig(
+            repo_dir=args.repo_path,
+            base_ref=args.base_ref,
+            output_dir=args.tasks_dir,
+            evidence_dir=args.evidence_dir,
+            gemini_model=args.model,
+        )
+        run_blind_agent_eval_suite(cfg)
+        return 0
 
     if args.command == "run":
         cfg = FactoryConfig(
@@ -391,6 +601,7 @@ def main(argv: list[str] | None = None) -> int:
             num_tasks=args.num_tasks,
             max_repair_attempts=args.max_repairs,
             run_mutation_tests=not args.no_mutations,
+            run_blind_agent_eval=not args.no_eval_agent,
             run_harbor_docker=args.harbor_docker,
         )
         records = run_factory(cfg)

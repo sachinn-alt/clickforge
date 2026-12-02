@@ -1,8 +1,10 @@
-"""Isolated git-worktree verification and mutation testing for generated tasks."""
+"""Isolated git-worktree verification, AST mutation testing, and static checks."""
 
 from __future__ import annotations
 
+import ast
 import os
+import py_compile
 import re
 import shutil
 import subprocess
@@ -10,6 +12,8 @@ import sys
 import tempfile
 import uuid
 from contextlib import contextmanager
+from dataclasses import dataclass
+import difflib
 from pathlib import Path
 from typing import Iterator
 
@@ -23,6 +27,16 @@ from task_factory.repo_analyzer import parse_junit_results
 
 class EditApplicationError(RuntimeError):
     """Raised when a SearchReplaceEdit cannot be cleanly applied."""
+
+
+@dataclass(frozen=True)
+class _SourceMutant:
+    file_path: str
+    line_no: int
+    start_char: int
+    end_char: int
+    replacement: str
+    description: str
 
 
 @contextmanager
@@ -70,7 +84,6 @@ def apply_edits_and_diff(worktree: Path, edits: list[SearchReplaceEdit]) -> str:
                 f"Search block matched {count} times in {rel}; include more surrounding context so it is unique."
             )
         else:
-            # Fallback: match stripped lines if indentation/trailing spaces differ slightly.
             orig_lines = norm_orig.splitlines()
             search_lines = [ln.strip() for ln in norm_search.splitlines()]
             while search_lines and not search_lines[0]:
@@ -94,9 +107,29 @@ def apply_edits_and_diff(worktree: Path, edits: list[SearchReplaceEdit]) -> str:
                 )
                 updated = "\n".join(new_lines) + ("\n" if norm_orig.endswith("\n") else "")
             else:
+                # Locate closest lines in the file so repair loops / agents see exact text.
+                first_tokens = [ln.strip() for ln in search_lines if len(ln.strip()) >= 8]
+                anchor_idx = 0
+                best_score = 0.0
+                if first_tokens:
+                    probe = first_tokens[0]
+                    for i, line in enumerate(orig_lines):
+                        if probe in line:
+                            anchor_idx = max(0, i - 2)
+                            best_score = 1.0
+                            break
+                        ratio = difflib.SequenceMatcher(None, probe, line.strip()).ratio()
+                        if ratio > best_score:
+                            best_score = ratio
+                            anchor_idx = max(0, i - 2)
+                actual_excerpt = "\n".join(
+                    f"{anchor_idx + k + 1}: {orig_lines[anchor_idx + k]}"
+                    for k in range(min(30, len(orig_lines) - anchor_idx))
+                )
                 raise EditApplicationError(
-                    f"Search block not found in {rel} (exact and stripped-line match failed):\n"
-                    f"{norm_search[:400]}"
+                    f"Search block not found in {rel} (exact and stripped-line match failed).\n"
+                    f"Attempted search:\n{norm_search[:300]}\n\n"
+                    f"Actual lines around closest match in {rel}:\n{actual_excerpt}"
                 )
 
         target.write_text(updated, encoding="utf-8", newline="\n")
@@ -166,25 +199,6 @@ def _run_pytest_targets(
         return passed, failed, raw
 
 
-_MUTATION_RULES: list[tuple[str, str, str]] = [
-    (r"\bis not None\b", "is None", "Invert 'is not None' to 'is None'"),
-    (r"\bis None\b", "is not None", "Invert 'is None' to 'is not None'"),
-    (r"==", "!=", "Flip equality '==' to '!='"),
-    (r"!=", "==", "Flip inequality '!=' to '=='"),
-    (r">=", "<", "Flip '>=' to '<'"),
-    (r"<=", ">", "Flip '<=' to '>'"),
-    (r"\bTrue\b", "False", "Flip boolean True to False"),
-    (r"\bFalse\b", "True", "Flip boolean False to True"),
-    (r"^(\s*)if\s+.+:\s*$", r"\1if False:", "Force conditional branch to False"),
-    (r"^(\s*return\s+).+$", r"\1None", "Replace return value with None"),
-    (
-        r"^(\s*)[A-Za-z_][A-Za-z0-9_\.]*\([^)]*\)\s*$",
-        r"\1pass",
-        "Delete standalone call statement",
-    ),
-]
-
-
 def _extract_changed_lines(patch_diff: str) -> dict[str, set[int]]:
     """Parse unified diff to map modified file -> set of added 1-based line numbers."""
     changed: dict[str, set[int]] = {}
@@ -208,17 +222,173 @@ def _extract_changed_lines(patch_diff: str) -> dict[str, set[int]]:
     return changed
 
 
+def _compute_line_offsets(source: str) -> tuple[list[str], list[int]]:
+    """Return (lines_with_endings, char_start_offset_per_line)."""
+    lines = source.splitlines(keepends=True)
+    offsets: list[int] = []
+    pos = 0
+    for ln in lines:
+        offsets.append(pos)
+        pos += len(ln)
+    return lines, offsets
+
+
+def _ast_span_to_chars(
+    lines: list[str],
+    line_offsets: list[int],
+    node: ast.AST,
+) -> tuple[int, int] | None:
+    """Convert AST (lineno, col_offset, end_lineno, end_col_offset) to character offsets."""
+    lineno = getattr(node, "lineno", None)
+    col = getattr(node, "col_offset", None)
+    end_lineno = getattr(node, "end_lineno", None)
+    end_col = getattr(node, "end_col_offset", None)
+    if lineno is None or col is None or end_lineno is None or end_col is None:
+        return None
+    if lineno < 1 or end_lineno > len(lines):
+        return None
+    start_line_bytes = lines[lineno - 1].encode("utf-8")
+    end_line_bytes = lines[end_lineno - 1].encode("utf-8")
+    start_char = line_offsets[lineno - 1] + len(start_line_bytes[:col].decode("utf-8", errors="ignore"))
+    end_char = line_offsets[end_lineno - 1] + len(end_line_bytes[:end_col].decode("utf-8", errors="ignore"))
+    return start_char, end_char
+
+
+_COMPARE_INVERSIONS: dict[type[ast.cmpop], tuple[str, str]] = {
+    ast.Eq: ("!=", "Flip comparison '==' to '!='"),
+    ast.NotEq: ("==", "Flip comparison '!=' to '=='"),
+    ast.Is: ("is not", "Flip identity 'is' to 'is not'"),
+    ast.IsNot: ("is", "Flip identity 'is not' to 'is'"),
+    ast.Lt: (">=", "Flip comparison '<' to '>='"),
+    ast.LtE: (">", "Flip comparison '<=' to '>'"),
+    ast.Gt: ("<=", "Flip comparison '>' to '<='"),
+    ast.GtE: ("<", "Flip comparison '>=' to '<'"),
+    ast.In: ("not in", "Flip membership 'in' to 'not in'"),
+    ast.NotIn: ("in", "Flip membership 'not in' to 'in'"),
+}
+
+
+def generate_ast_mutants(
+    source: str,
+    rel_path: str,
+    target_lines: set[int],
+) -> list[_SourceMutant]:
+    """Generate targeted AST mutations touching lines introduced/modified by the patch."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return []
+
+    lines, line_offsets = _compute_line_offsets(source)
+    mutants: list[_SourceMutant] = []
+    seen_spans: set[tuple[int, int, str]] = set()
+
+    def _add(node: ast.AST, repl: str, desc: str) -> None:
+        span = _ast_span_to_chars(lines, line_offsets, node)
+        if span is None:
+            return
+        start, end = span
+        if source[start:end] == repl:
+            return
+        key = (start, end, repl)
+        if key not in seen_spans:
+            seen_spans.add(key)
+            mutants.append(
+                _SourceMutant(
+                    file_path=rel_path,
+                    line_no=getattr(node, "lineno", 0),
+                    start_char=start,
+                    end_char=end,
+                    replacement=repl,
+                    description=desc,
+                )
+            )
+
+    # Identify function/method body nodes so we do not mutate signature defaults unless intended.
+    body_node_ids: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            for stmt in node.body:
+                for sub in ast.walk(stmt):
+                    body_node_ids.add(id(sub))
+
+    for node in ast.walk(tree):
+        lineno = getattr(node, "lineno", None)
+        if lineno is None or lineno not in target_lines:
+            continue
+        if id(node) not in body_node_ids:
+            continue
+
+        if isinstance(node, ast.If):
+            _add(node.test, "False", "Force conditional branch to False")
+            _add(node.test, "True", "Force conditional branch to True")
+        elif isinstance(node, ast.Compare) and len(node.ops) == 1 and len(node.comparators) == 1:
+            op_type = type(node.ops[0])
+            if op_type in _COMPARE_INVERSIONS:
+                inv_op, desc = _COMPARE_INVERSIONS[op_type]
+                left_src = ast.get_source_segment(source, node.left)
+                right_src = ast.get_source_segment(source, node.comparators[0])
+                if left_src and right_src:
+                    _add(node, f"{left_src} {inv_op} {right_src}", desc)
+        elif isinstance(node, ast.BoolOp):
+            if isinstance(node.op, ast.And):
+                parts = [ast.get_source_segment(source, v) for v in node.values]
+                if all(parts):
+                    _add(node, " or ".join(p for p in parts if p), "Mutate boolean 'and' to 'or'")
+            elif isinstance(node.op, ast.Or):
+                parts = [ast.get_source_segment(source, v) for v in node.values]
+                if all(parts):
+                    _add(node, " and ".join(p for p in parts if p), "Mutate boolean 'or' to 'and'")
+        elif isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+            inner = ast.get_source_segment(source, node.operand)
+            if inner:
+                _add(node, inner, "Remove unary 'not'")
+        elif isinstance(node, ast.Return) and node.value is not None:
+            if not (isinstance(node.value, ast.Constant) and node.value.value is None):
+                _add(node, "return None", "Replace return value with None")
+        elif isinstance(node, ast.Constant):
+            if isinstance(node.value, bool):
+                _add(node, str(not node.value), f"Flip boolean {node.value} to {not node.value}")
+            elif isinstance(node.value, int) and not isinstance(node.value, bool):
+                _add(node, str(node.value + 1), f"Perturb integer constant {node.value} -> {node.value + 1}")
+        elif isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
+            _add(node, "pass", "Delete standalone call statement")
+
+    # Prioritize semantic logic mutations before broad branch overrides for richer variety.
+    priority = {
+        "Flip comparison": 0,
+        "Flip identity": 0,
+        "Flip membership": 0,
+        "Mutate boolean": 1,
+        "Remove unary": 1,
+        "Replace return": 2,
+        "Flip boolean": 2,
+        "Perturb integer": 3,
+        "Delete standalone": 3,
+        "Force conditional": 4,
+    }
+
+    def _rank(m: _SourceMutant) -> tuple[int, int]:
+        for prefix, p in priority.items():
+            if m.description.startswith(prefix):
+                return (p, m.line_no)
+        return (5, m.line_no)
+
+    mutants.sort(key=_rank)
+    return mutants
+
+
 def run_mutation_testing(
     worktree: Path,
     patch_diff: str,
     test_file_rel: str,
     *,
-    max_mutants: int = 5,
+    max_mutants: int = 6,
     python_exe: str | None = None,
 ) -> list[MutationResult]:
-    """Inject targeted mutants in changed Python lines and verify f2p tests catch them."""
+    """Inject AST mutants in changed Python lines and verify fail_to_pass tests catch them."""
     changed_map = _extract_changed_lines(patch_diff)
-    candidates: list[tuple[str, int, str, str, str]] = []
+    candidates: list[_SourceMutant] = []
 
     for rel_path, line_nos in changed_map.items():
         if not rel_path.endswith(".py") or not rel_path.startswith("src/"):
@@ -226,31 +396,26 @@ def run_mutation_testing(
         file_path = worktree / rel_path
         if not file_path.is_file():
             continue
-        lines = file_path.read_text(encoding="utf-8").splitlines()
-        for ln in sorted(line_nos):
-            idx = ln - 1
-            if idx < 0 or idx >= len(lines):
-                continue
-            orig_line = lines[idx]
-            stripped = orig_line.strip()
-            if not stripped or stripped.startswith("#") or stripped.startswith(('"""', "'''")):
-                continue
-            for pattern, repl, desc in _MUTATION_RULES:
-                mutated_line, n = re.subn(pattern, repl, orig_line, count=1)
-                if n > 0 and mutated_line != orig_line:
-                    candidates.append((rel_path, ln, orig_line, mutated_line, desc))
-                    break
+        source = file_path.read_text(encoding="utf-8")
+        candidates.extend(generate_ast_mutants(source, rel_path, line_nos))
 
     results: list[MutationResult] = []
-    for idx, (rel_path, ln, orig_line, mutated_line, desc) in enumerate(
-        candidates[:max_mutants], start=1
-    ):
-        file_path = worktree / rel_path
-        all_lines = file_path.read_text(encoding="utf-8").splitlines()
-        saved = list(all_lines)
-        all_lines[ln - 1] = mutated_line
-        file_path.write_text("\n".join(all_lines) + "\n", encoding="utf-8", newline="\n")
+    for idx, mutant in enumerate(candidates[:max_mutants], start=1):
+        file_path = worktree / mutant.file_path
+        saved = file_path.read_text(encoding="utf-8")
+        mutated = (
+            saved[: mutant.start_char]
+            + mutant.replacement
+            + saved[mutant.end_char :]
+        )
+        file_path.write_text(mutated, encoding="utf-8", newline="\n")
         try:
+            # Verify mutated file still parses cleanly; syntax errors shouldn't count as semantic kills.
+            try:
+                ast.parse(mutated)
+            except SyntaxError:
+                continue
+
             passed, failed, _ = _run_pytest_targets(
                 worktree, [test_file_rel], python_exe=python_exe
             )
@@ -258,18 +423,37 @@ def run_mutation_testing(
             results.append(
                 MutationResult(
                     mutant_id=f"M{idx}",
-                    file_path=rel_path,
-                    line_no=ln,
-                    mutation_description=desc,
+                    file_path=mutant.file_path,
+                    line_no=mutant.line_no,
+                    mutation_description=mutant.description,
                     killed=len(failed) > 0,
                     failing_tests=len(failed),
                     total_f2p_tests=total,
                 )
             )
         finally:
-            file_path.write_text("\n".join(saved) + "\n", encoding="utf-8", newline="\n")
+            file_path.write_text(saved, encoding="utf-8", newline="\n")
 
     return results
+
+
+def run_static_checks(worktree: Path, patch_diff: str, test_file_rel: str) -> list[str]:
+    """Verify syntax and bytecode compilation on all modified source files and test files."""
+    errors: list[str] = []
+    files_to_check = set(_extract_changed_lines(patch_diff).keys())
+    files_to_check.add(test_file_rel)
+
+    for rel in sorted(files_to_check):
+        if not rel.endswith(".py"):
+            continue
+        path = worktree / rel
+        if not path.is_file():
+            continue
+        try:
+            py_compile.compile(str(path), doraise=True)
+        except py_compile.PyCompileError as exc:
+            errors.append(f"Static compile error in {rel}: {exc}")
+    return errors
 
 
 def verify_task_in_worktree(
@@ -282,10 +466,10 @@ def verify_task_in_worktree(
     *,
     run_regression: bool = True,
     run_mutations: bool = True,
-    max_mutants: int = 5,
+    max_mutants: int = 6,
     python_exe: str | None = None,
 ) -> tuple[SandboxCheckResult, str]:
-    """Verify baseline (`nop`), oracle (`patch`), and mutation testing in an isolated worktree.
+    """Verify baseline (`nop`), oracle (`patch`), static checks, and AST mutation testing.
 
     Returns:
         (SandboxCheckResult, diagnostic_failure_text)
@@ -322,7 +506,7 @@ def verify_task_in_worktree(
             diagnostics.append(msg)
             return result, "\n\n".join(diagnostics)
 
-        # 2. Apply oracle patch and fast-check fail_to_pass tests before full regression.
+        # 2. Apply oracle patch, run static check, and fast-check fail_to_pass tests.
         patch_file = wt / ".clickforge_oracle.patch"
         patch_file.write_text(patch_diff.replace("\r\n", "\n"), encoding="utf-8", newline="\n")
         apply_proc = subprocess.run(
@@ -335,6 +519,13 @@ def verify_task_in_worktree(
         patch_file.unlink(missing_ok=True)
         if apply_proc.returncode != 0:
             msg = f"Oracle patch failed to apply cleanly:\n{apply_proc.stderr}"
+            result.errors.append(msg)
+            diagnostics.append(msg)
+            return result, "\n\n".join(diagnostics)
+
+        static_errs = run_static_checks(wt, patch_diff, test_file_rel)
+        if static_errs:
+            msg = "\n".join(static_errs)
             result.errors.append(msg)
             diagnostics.append(msg)
             return result, "\n\n".join(diagnostics)
@@ -372,7 +563,6 @@ def verify_task_in_worktree(
                 result.errors.append(msg)
                 diagnostics.append(msg)
 
-            # Also verify baseline regression count cleanly by reverting patch temporarily.
             subprocess.run(
                 ["git", "-C", str(wt), "checkout", "--", "."],
                 capture_output=True,
@@ -391,7 +581,6 @@ def verify_task_in_worktree(
                 result.errors.append(msg)
                 diagnostics.append(msg)
 
-            # Re-apply oracle patch for mutation testing below.
             patch_file.write_text(patch_diff.replace("\r\n", "\n"), encoding="utf-8", newline="\n")
             subprocess.run(
                 ["git", "-C", str(wt), "apply", str(patch_file)],
@@ -406,7 +595,7 @@ def verify_task_in_worktree(
             result.oracle_p2p_failed,
         )
 
-        # 3. Mutation testing (only if oracle tests passed cleanly).
+        # 4. AST Mutation testing (only if oracle tests passed cleanly).
         if run_mutations and result.oracle_f2p_failed == 0 and result.oracle_f2p_passed > 0:
             mutants = run_mutation_testing(
                 wt,
