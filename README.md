@@ -2,61 +2,40 @@
 
 Automated task-generation pipeline producing containerized **Harbor v0.25.x** feature-development task packages from a verified baseline commit of [`pallets/click`](https://github.com/pallets/click) (`8.5.1` @ `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1`) using the **Google Gemini API (`google-genai`)**.
 
+## Highlights
+- **5/5 Containerized Harbor `v0.25.0` Passes:** Verified inside Linux Docker containers (`nop = 0.0`, `oracle = 1.0`, `2,434/2,434` existing Click regression tests passing per run).
+- **96.6% AST Mutation Kill Rate (`28/29`):** In-place Python `ast` mutation engine proves generated `fail_to_pass` suites catch broken implementations.
+- **Blind Coding-Agent Solvability Evaluation:** Tests every task using a blind LLM agent seeing *only* `instruction.md` (`40%` solve rate for lightweight `flash-lite` vs `0%` `nop` and `100%` `oracle`).
+- **Self-Healing Pipeline:** Automated verify-and-repair loop + orthogonal subsystem resampling (`plan_replacement_feature`) + resilient Gemini model/key failover.
+- **Interactive Dashboard:** Generates `validation_evidence/report.html` with pairwise Jaccard diversity matrix and task package inspector.
+
 ## Pipeline Architecture
-- `src/task_factory/repo_analyzer.py` — Clones/verifies clean git baseline, indexes `src/click/*.py` via AST (including `__init__` parameters & methods), and runs baseline `pytest` to capture `pass_to_pass` tests.
-- `src/task_factory/diversity_planner.py` — Plans 5 substantively distinct feature tasks across unique Click subsystems with Jaccard dissimilarity enforcement (`<= 0.45`).
-- `src/task_factory/task_synthesizer.py` — Synthesizes `instruction.md`, search/replace implementation edits, and `fail_to_pass` pytest suites with an iterative verification-and-repair loop.
-- `src/task_factory/sandbox_verifier.py` — Validates `nop` (`reward=0.0`), `oracle` (`reward=1.0`), full regression safety, and AST/operator mutation testing in isolated git worktrees.
-- `src/task_factory/harbor_packager.py` — Emits Harbor v0.25.x task packages validated directly by `harbor.models.task.task.Task`.
-- `src/task_factory/llm_client.py` — Resilient `google-genai` structured output client with automatic model and key failover.
-- `src/task_factory/cli.py` — `clickforge` CLI (`analyze`, `run`, `repair`, `verify`).
+- `src/task_factory/repo_analyzer.py` — Clean git baseline checkout, full `__init__` + method AST indexing, and JUnit XML `pass_to_pass` capture.
+- `src/task_factory/diversity_planner.py` — 5-subsystem orthogonal feature planner & candidate resampler with Jaccard dissimilarity guard (`<= 0.45`).
+- `src/task_factory/task_synthesizer.py` — AST-excerpted synthesis of 5-section `instruction.md`, `SearchReplaceEdit` blocks, and `fail_to_pass` suites.
+- `src/task_factory/sandbox_verifier.py` — Isolated git worktree validator for `nop`, static compile, `oracle`, regression integrity, and AST mutation testing.
+- `src/task_factory/agent_evaluator.py` — Blind coding-agent solvability evaluator (`clickforge eval-agent`).
+- `src/task_factory/harbor_packager.py` — Emits Harbor `v0.25.x` packages validated via `harbor.models.task.task.Task`.
+- `src/task_factory/report_generator.py` — Generates self-contained `validation_evidence/report.html`.
+- `src/task_factory/cli.py` — `clickforge` CLI (`analyze`, `run`, `repair`, `eval-agent`, `verify`).
 
-## Generated Harbor v0.25.x Task Package Structure
-```text
-tasks/<task_id>/
-├── task.toml                # Harbor 1.4 manifest with 40-char base_commit metadata
-├── instruction.md           # Complete feature requirement document
-├── environment/
-│   └── Dockerfile           # Builds pallets/click at base_commit (+ git, less, pytest)
-├── solution/
-│   ├── patch.diff           # Verified git unified diff
-│   └── solve.sh             # Applies patch.diff inside /app
-└── tests/
-    ├── fail_to_pass.json    # New feature pytest node IDs
-    ├── pass_to_pass.json    # Verified baseline regression node IDs
-    ├── test_feature_*.py    # Feature test suite
-    ├── grade.py             # JUnit XML scorer writing /logs/verifier/reward.txt
-    └── test.sh              # Harbor verifier entrypoint
-```
-
-## Quick Start (Local)
+## Quick Start (Local & Docker)
 ```powershell
-# 1. Activate environment
+# Local setup & unit tests
 .\.venv\Scripts\Activate.ps1
-
-# 2. Run Task Factory unit tests
 pytest -v
 
-# 3. Verify baseline repository & index AST
-clickforge analyze --repo-path repos/click --base-ref 8.5.1
-
-# 4. Set Gemini API key and generate 5 Harbor v0.25.x tasks
+# Analyze baseline & generate 5 verified tasks
 $env:GEMINI_API_KEY = "<your-key>"
 clickforge run --repo-path repos/click --base-ref 8.5.1 --num-tasks 5
 
-# 5. Re-validate packaged tasks (add --harbor-docker when Docker Desktop is running)
-clickforge verify --tasks-dir tasks
-```
-
-## Running ClickForge via Docker
-```bash
+# Or run ClickForge inside its standardized Docker container
 docker build -t clickforge .
-docker run --rm -e GEMINI_API_KEY="$GEMINI_API_KEY" -v "$(pwd)/tasks:/workspace/tasks" -v "$(pwd)/validation_evidence:/workspace/validation_evidence" clickforge run --num-tasks 5
+docker run --rm -e GEMINI_API_KEY="$env:GEMINI_API_KEY" -v "$(pwd)/tasks:/workspace/tasks" -v "$(pwd)/validation_evidence:/workspace/validation_evidence" clickforge run --num-tasks 5
 ```
 
 ## Validation Evidence & Documentation
-- [Harbor Docker CI Evidence](validation_evidence/HARBOR_DOCKER_EVIDENCE.md) (`5/5` tasks passing `nop=0.0` and `oracle=1.0` across `2,434` Linux container regression tests)
-- [Validation Summary](validation_evidence/VALIDATION_SUMMARY.md) (`14/14` mutants killed across all 5 tasks)
+- [Harbor Docker CI Evidence](validation_evidence/HARBOR_DOCKER_EVIDENCE.md) (CI Run `46930964410`: `5/5` tasks passing `nop=0.0` and `oracle=1.0` across `2,434` container tests)
+- [Validation Summary](validation_evidence/VALIDATION_SUMMARY.md) & [Interactive HTML Report](validation_evidence/report.html)
 - [Technical Explanation](docs/TECHNICAL_EXPLANATION.md)
 - [Walkthrough Demo Guide](docs/DEMO_WALKTHROUGH.md)
-- GSD Planning State: [.gsd/STATE.md](.gsd/STATE.md), [.gsd/PLAN.md](.gsd/PLAN.md)
