@@ -19,7 +19,7 @@ class FactoryConfig:
     output_dir: Path = field(default_factory=lambda: Path("tasks"))
     evidence_dir: Path = field(default_factory=lambda: Path("validation_evidence"))
     gemini_model: str = field(
-        default_factory=lambda: os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
+        default_factory=lambda: os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
     )
     num_tasks: int = 5
     max_repair_attempts: int = 3

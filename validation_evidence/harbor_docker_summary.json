@@ -1,0 +1,227 @@
+{
+  "ci_run_id": "46471468319",
+  "ci_url": "https://github.com/sachinn-alt/clickforge/actions/runs/46471468319",
+  "repository": "sachinn-alt/clickforge",
+  "tasks": [
+    {
+      "task_id": "core-context-resource-cleanup-callback",
+      "nop": {
+        "reward": 0.0,
+        "details": {
+          "reward": 0.0,
+          "fail_to_pass": {
+            "passed": 0,
+            "failed": 3,
+            "total": 3,
+            "failed_names": [
+              "test_register_cleanup_basic",
+              "test_register_cleanup_reverse_order",
+              "test_register_cleanup_exception_isolation"
+            ]
+          },
+          "pass_to_pass": {
+            "passed": 2434,
+            "failed": 0,
+            "skipped": 25,
+            "failed_names": []
+          }
+        }
+      },
+      "oracle": {
+        "reward": 1.0,
+        "details": {
+          "reward": 1.0,
+          "fail_to_pass": {
+            "passed": 3,
+            "failed": 0,
+            "total": 3,
+            "failed_names": []
+          },
+          "pass_to_pass": {
+            "passed": 2434,
+            "failed": 0,
+            "skipped": 25,
+            "failed_names": []
+          }
+        }
+      }
+    },
+    {
+      "task_id": "decorators-command-alias-list",
+      "nop": {
+        "reward": 0.0,
+        "details": {
+          "reward": 0.0,
+          "fail_to_pass": {
+            "passed": 0,
+            "failed": 3,
+            "total": 3,
+            "failed_names": [
+              "test_command_aliases_execution",
+              "test_command_aliases_help_output",
+              "test_group_decorator_aliases"
+            ]
+          },
+          "pass_to_pass": {
+            "passed": 2434,
+            "failed": 0,
+            "skipped": 25,
+            "failed_names": []
+          }
+        }
+      },
+      "oracle": {
+        "reward": 1.0,
+        "details": {
+          "reward": 1.0,
+          "fail_to_pass": {
+            "passed": 3,
+            "failed": 0,
+            "total": 3,
+            "failed_names": []
+          },
+          "pass_to_pass": {
+            "passed": 2434,
+            "failed": 0,
+            "skipped": 25,
+            "failed_names": []
+          }
+        }
+      }
+    },
+    {
+      "task_id": "formatting-custom-dl-colspec",
+      "nop": {
+        "reward": 0.0,
+        "details": {
+          "reward": 0.0,
+          "fail_to_pass": {
+            "passed": 0,
+            "failed": 4,
+            "total": 4,
+            "failed_names": [
+              "test_write_dl_custom_col_width",
+              "test_write_dl_custom_col_width_wrapping",
+              "test_write_dl_custom_col_width_multiple_rows",
+              "test_write_dl_fallback_when_col_width_none"
+            ]
+          },
+          "pass_to_pass": {
+            "passed": 2434,
+            "failed": 0,
+            "skipped": 25,
+            "failed_names": []
+          }
+        }
+      },
+      "oracle": {
+        "reward": 1.0,
+        "details": {
+          "reward": 1.0,
+          "fail_to_pass": {
+            "passed": 4,
+            "failed": 0,
+            "total": 4,
+            "failed_names": []
+          },
+          "pass_to_pass": {
+            "passed": 2434,
+            "failed": 0,
+            "skipped": 25,
+            "failed_names": []
+          }
+        }
+      }
+    },
+    {
+      "task_id": "termui-prompt-validator-callback",
+      "nop": {
+        "reward": 0.0,
+        "details": {
+          "reward": 0.0,
+          "fail_to_pass": {
+            "passed": 0,
+            "failed": 4,
+            "total": 4,
+            "failed_names": [
+              "test_prompt_validator_success",
+              "test_prompt_validator_usage_error",
+              "test_prompt_validator_transformation",
+              "test_prompt_validator_with_confirmation"
+            ]
+          },
+          "pass_to_pass": {
+            "passed": 2434,
+            "failed": 0,
+            "skipped": 25,
+            "failed_names": []
+          }
+        }
+      },
+      "oracle": {
+        "reward": 1.0,
+        "details": {
+          "reward": 1.0,
+          "fail_to_pass": {
+            "passed": 4,
+            "failed": 0,
+            "total": 4,
+            "failed_names": []
+          },
+          "pass_to_pass": {
+            "passed": 2434,
+            "failed": 0,
+            "skipped": 25,
+            "failed_names": []
+          }
+        }
+      }
+    },
+    {
+      "task_id": "types-ip-address-param-type",
+      "nop": {
+        "reward": 0.0,
+        "details": {
+          "reward": 0.0,
+          "fail_to_pass": {
+            "passed": 0,
+            "failed": 6,
+            "total": 6,
+            "failed_names": [
+              "test_ip_address_type_valid_ipv4",
+              "test_ip_address_type_valid_ipv6",
+              "test_ip_address_type_allow_ipv6_false",
+              "test_ip_address_type_invalid",
+              "test_ip_address_cli",
+              "test_ip_address_object_passthrough_and_singleton"
+            ]
+          },
+          "pass_to_pass": {
+            "passed": 2434,
+            "failed": 0,
+            "skipped": 25,
+            "failed_names": []
+          }
+        }
+      },
+      "oracle": {
+        "reward": 1.0,
+        "details": {
+          "reward": 1.0,
+          "fail_to_pass": {
+            "passed": 6,
+            "failed": 0,
+            "total": 6,
+            "failed_names": []
+          },
+          "pass_to_pass": {
+            "passed": 2434,
+            "failed": 0,
+            "skipped": 25,
+            "failed_names": []
+          }
+        }
+      }
+    }
+  ]
+}

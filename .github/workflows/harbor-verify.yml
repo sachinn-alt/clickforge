@@ -19,6 +19,8 @@ jobs:
         run: pip install --upgrade pip && pip install -e .
       - name: Run Task Factory unit tests
         run: pytest -v
+      - name: Verify ClickForge Docker image builds
+        run: docker build -t clickforge:ci . && docker run --rm clickforge:ci --help
 
   harbor-container-matrix:
     needs: factory-unit-tests
@@ -37,6 +39,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Ensure Docker daemon is ready
+        run: |
+          sudo systemctl start docker || true
+          for i in $(seq 1 30); do
+            if docker info >/dev/null 2>&1; then
+              echo "Docker daemon ready"
+              break
+            fi
+            sleep 2
+          done
+          docker info >/dev/null
       - name: Install Harbor v0.25.x
         run: pip install --upgrade pip && pip install "harbor==0.25.*"
       - name: Run Harbor nop baseline check (expect reward 0.0)

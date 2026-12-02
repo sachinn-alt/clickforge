@@ -301,7 +301,7 @@ def build_parser() -> argparse.ArgumentParser:
     run_p.add_argument("--output-dir", type=Path, default=Path("tasks"))
     run_p.add_argument("--evidence-dir", type=Path, default=Path("validation_evidence"))
     run_p.add_argument("--num-tasks", type=int, default=5)
-    run_p.add_argument("--model", default="gemini-3.8-flash")
+    run_p.add_argument("--model", default="gemini-3.5-flash-lite")
     run_p.add_argument("--max-repairs", type=int, default=3)
     run_p.add_argument("--no-mutations", action="store_true")
     run_p.add_argument("--harbor-docker", action="store_true")
