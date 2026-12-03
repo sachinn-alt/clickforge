@@ -1,6 +1,6 @@
 {
-  "ci_run_id": "46930964410",
-  "ci_url": "https://github.com/sachinn-alt/clickforge/actions/runs/46930964410",
+  "ci_run_id": "47128033498",
+  "ci_url": "https://github.com/sachinn-alt/clickforge/actions/runs/47128033498",
   "repository": "sachinn-alt/clickforge",
   "tasks": [
     {
@@ -14,17 +14,19 @@
             "failed": 4,
             "total": 4,
             "failed_names": [
-              "test_cleanup_priority_execution",
-              "test_cleanup_lifo_for_equal_priority",
-              "test_cleanup_exception_isolation",
-              "test_cleanup_return_value_preservation"
+              "tests/test_feature_core_context_resource_cleanup_callback.py::test_cleanup_priority_execution",
+              "tests/test_feature_core_context_resource_cleanup_callback.py::test_cleanup_lifo_for_equal_priority",
+              "tests/test_feature_core_context_resource_cleanup_callback.py::test_cleanup_exception_isolation",
+              "tests/test_feature_core_context_resource_cleanup_callback.py::test_cleanup_return_value_preservation"
             ]
           },
           "pass_to_pass": {
             "passed": 2434,
             "failed": 0,
             "skipped": 25,
-            "failed_names": []
+            "failed_names": [],
+            "missing_count": 0,
+            "missing_names": []
           }
         }
       },
@@ -42,7 +44,9 @@
             "passed": 2434,
             "failed": 0,
             "skipped": 25,
-            "failed_names": []
+            "failed_names": [],
+            "missing_count": 0,
+            "missing_names": []
           }
         }
       }
@@ -58,16 +62,18 @@
             "failed": 3,
             "total": 3,
             "failed_names": [
-              "test_write_dl_custom_separator",
-              "test_write_dl_empty_separator",
-              "test_write_dl_none_separator_defaults"
+              "tests/test_feature_formatting_custom_definition_list_separator.py::test_write_dl_custom_separator",
+              "tests/test_feature_formatting_custom_definition_list_separator.py::test_write_dl_empty_separator",
+              "tests/test_feature_formatting_custom_definition_list_separator.py::test_write_dl_none_separator_defaults"
             ]
           },
           "pass_to_pass": {
             "passed": 2434,
             "failed": 0,
             "skipped": 25,
-            "failed_names": []
+            "failed_names": [],
+            "missing_count": 0,
+            "missing_names": []
           }
         }
       },
@@ -85,7 +91,9 @@
             "passed": 2434,
             "failed": 0,
             "skipped": 25,
-            "failed_names": []
+            "failed_names": [],
+            "missing_count": 0,
+            "missing_names": []
           }
         }
       }
@@ -101,16 +109,18 @@
             "failed": 3,
             "total": 3,
             "failed_names": [
-              "test_progressbar_custom_eta_formatter",
-              "test_progressbar_default_eta_formatter_when_none",
-              "test_progressbar_eta_formatter_callable_called"
+              "tests/test_feature_termui_progress_bar_eta_formatter.py::test_progressbar_custom_eta_formatter",
+              "tests/test_feature_termui_progress_bar_eta_formatter.py::test_progressbar_default_eta_formatter_when_none",
+              "tests/test_feature_termui_progress_bar_eta_formatter.py::test_progressbar_eta_formatter_callable_called"
             ]
           },
           "pass_to_pass": {
             "passed": 2434,
             "failed": 0,
             "skipped": 25,
-            "failed_names": []
+            "failed_names": [],
+            "missing_count": 0,
+            "missing_names": []
           }
         }
       },
@@ -128,7 +138,9 @@
             "passed": 2434,
             "failed": 0,
             "skipped": 25,
-            "failed_names": []
+            "failed_names": [],
+            "missing_count": 0,
+            "missing_names": []
           }
         }
       }
@@ -144,17 +156,19 @@
             "failed": 4,
             "total": 4,
             "failed_names": [
-              "test_mixed_stream_assertion_happy_path",
-              "test_mixed_stream_assertion_mismatch",
-              "test_mixed_stream_assertion_type_error",
-              "test_mixed_stream_assertion_unordered"
+              "tests/test_feature_testing_cli_runner_mixed_stream_assertion.py::test_mixed_stream_assertion_happy_path",
+              "tests/test_feature_testing_cli_runner_mixed_stream_assertion.py::test_mixed_stream_assertion_mismatch",
+              "tests/test_feature_testing_cli_runner_mixed_stream_assertion.py::test_mixed_stream_assertion_type_error",
+              "tests/test_feature_testing_cli_runner_mixed_stream_assertion.py::test_mixed_stream_assertion_unordered"
             ]
           },
           "pass_to_pass": {
             "passed": 2434,
             "failed": 0,
             "skipped": 25,
-            "failed_names": []
+            "failed_names": [],
+            "missing_count": 0,
+            "missing_names": []
           }
         }
       },
@@ -172,7 +186,9 @@
             "passed": 2434,
             "failed": 0,
             "skipped": 25,
-            "failed_names": []
+            "failed_names": [],
+            "missing_count": 0,
+            "missing_names": []
           }
         }
       }
@@ -185,21 +201,25 @@
           "reward": 0.0,
           "fail_to_pass": {
             "passed": 0,
-            "failed": 5,
-            "total": 5,
+            "failed": 7,
+            "total": 7,
             "failed_names": [
-              "test_int_step_range_valid",
-              "test_int_step_range_invalid_step",
-              "test_int_step_range_out_of_bounds",
-              "test_int_step_range_invalid_step_parameter",
-              "test_int_step_range_info_dict"
+              "tests/test_feature_types_bounded_numeric_histogram_type.py::test_int_step_range_valid",
+              "tests/test_feature_types_bounded_numeric_histogram_type.py::test_int_step_range_invalid_step",
+              "tests/test_feature_types_bounded_numeric_histogram_type.py::test_int_step_range_out_of_bounds",
+              "tests/test_feature_types_bounded_numeric_histogram_type.py::test_int_step_range_invalid_constructor_zero",
+              "tests/test_feature_types_bounded_numeric_histogram_type.py::test_int_step_range_invalid_constructor_negative",
+              "tests/test_feature_types_bounded_numeric_histogram_type.py::test_int_step_range_no_min_base",
+              "tests/test_feature_types_bounded_numeric_histogram_type.py::test_int_step_range_step_one_mutant_coverage"
             ]
           },
           "pass_to_pass": {
             "passed": 2434,
             "failed": 0,
             "skipped": 25,
-            "failed_names": []
+            "failed_names": [],
+            "missing_count": 0,
+            "missing_names": []
           }
         }
       },
@@ -208,16 +228,18 @@
         "details": {
           "reward": 1.0,
           "fail_to_pass": {
-            "passed": 5,
+            "passed": 7,
             "failed": 0,
-            "total": 5,
+            "total": 7,
             "failed_names": []
           },
           "pass_to_pass": {
             "passed": 2434,
             "failed": 0,
             "skipped": 25,
-            "failed_names": []
+            "failed_names": [],
+            "missing_count": 0,
+            "missing_names": []
           }
         }
       }

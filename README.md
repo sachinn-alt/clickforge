@@ -3,9 +3,10 @@
 Automated task-generation pipeline producing containerized **Harbor v0.25.x** feature-development task packages from a verified baseline commit of [`pallets/click`](https://github.com/pallets/click) (`8.5.1` @ `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1`) using the **Google Gemini API (`google-genai`)**.
 
 ## Highlights
-- **5/5 Containerized Harbor `v0.25.0` Passes:** Verified inside Linux Docker containers (`nop = 0.0`, `oracle = 1.0`, `2,434/2,434` existing Click regression tests passing per run).
-- **96.6% AST Mutation Kill Rate (`28/29`):** In-place Python `ast` mutation engine proves generated `fail_to_pass` suites catch broken implementations.
-- **Blind Coding-Agent Solvability Evaluation:** Tests every task using a blind LLM agent seeing *only* `instruction.md` (`40%` solve rate for lightweight `flash-lite` vs `0%` `nop` and `100%` `oracle`).
+- **5/5 Containerized Harbor `v0.25.0` Passes:** Verified inside Linux Docker containers (`nop = 0.0`, `oracle = 1.0`, `2,434/2,434` existing Click regression tests passing with `0` missing tests per run).
+- **100% AST Mutation Kill Rate (`29/29`):** In-place Python `ast` mutation engine + enforced `>= 85%` automated threshold proves generated `fail_to_pass` suites catch broken implementations.
+- **Strict Static + Spec-Alignment Gates:** Every task passes `py_compile`, `ruff check --select=E9,F,B`, `mypy --platform linux src`, and LLM specification-vs-test alignment audit (`audit_spec_alignment`).
+- **Blind Coding-Agent Solvability Evaluation:** Tests every task using a blind LLM agent seeing *only* `instruction.md` (`60%` / `3/5` solve rate for lightweight `flash-lite` vs `0%` `nop` and `100%` `oracle`).
 - **Self-Healing Pipeline:** Automated verify-and-repair loop + orthogonal subsystem resampling (`plan_replacement_feature`) + resilient Gemini model/key failover.
 - **Interactive Dashboard:** Generates `validation_evidence/report.html` with pairwise Jaccard diversity matrix and task package inspector.
 
@@ -35,7 +36,7 @@ docker run --rm -e GEMINI_API_KEY="$env:GEMINI_API_KEY" -v "$(pwd)/tasks:/worksp
 ```
 
 ## Validation Evidence & Documentation
-- [Harbor Docker CI Evidence](validation_evidence/HARBOR_DOCKER_EVIDENCE.md) (CI Run `46930964410`: `5/5` tasks passing `nop=0.0` and `oracle=1.0` across `2,434` container tests)
+- [Harbor Docker CI Evidence](validation_evidence/HARBOR_DOCKER_EVIDENCE.md) (CI Run `47128033498`: `5/5` tasks passing `nop=0.0` and `oracle=1.0` across `2,434` container tests with `0` missing baseline checks)
 - [Validation Summary](validation_evidence/VALIDATION_SUMMARY.md) & [Interactive HTML Report](validation_evidence/report.html)
 - [Technical Explanation](docs/TECHNICAL_EXPLANATION.md)
 - [Walkthrough Demo Guide](docs/DEMO_WALKTHROUGH.md)
