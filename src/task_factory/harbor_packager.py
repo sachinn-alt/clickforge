@@ -154,9 +154,21 @@ def main() -> int:
     p2p_passed, p2p_failed, p2p_skipped, p2p_failed_names, p2p_pass_set, p2p_skip_set = _parse_junit(
         p2p_xml
     )
-    missing_p2p = sorted(expected_p2p - (p2p_pass_set | p2p_skip_set)) if expected_p2p else []
+    # Strip OS-dependent pytest parametrize suffixes (e.g., os.sep in [\\foo vs /foo])
+    # and verify executed baseline count >= len(expected_p2p) so cross-OS Docker
+    # grading matches Windows-captured baselines while catching deleted/renamed tests.
+    expected_base = {{node.split("[", 1)[0] for node in expected_p2p}}
+    observed_base = {{node.split("[", 1)[0] for node in (p2p_pass_set | p2p_skip_set)}}
+    missing_p2p = sorted(expected_base - observed_base) if expected_base else []
+    insufficient_p2p = bool(expected_p2p) and (p2p_passed + p2p_skipped) < len(expected_p2p)
 
-    if p2p_failed > 0 or missing_p2p or f2p_total == 0 or f2p_total < len(f2p_targets):
+    if (
+        p2p_failed > 0
+        or missing_p2p
+        or insufficient_p2p
+        or f2p_total == 0
+        or f2p_total < len(f2p_targets)
+    ):
         reward = 0.0
     elif f2p_passed == f2p_total:
         reward = 1.0

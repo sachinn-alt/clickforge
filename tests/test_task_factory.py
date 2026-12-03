@@ -422,7 +422,10 @@ def test_rendered_grade_py_enforces_pass_to_pass_set(tmp_path: Path) -> None:
     tests_dir.mkdir(parents=True)
 
     (app_dir / "tests" / "test_existing.py").write_text(
-        "def test_kept() -> None:\n    assert True\n",
+        "import pytest\n\n"
+        "@pytest.mark.parametrize('sample', ['a/b'])\n"
+        "def test_kept(sample: str) -> None:\n"
+        "    assert sample\n",
         encoding="utf-8",
         newline="\n",
     )
@@ -433,15 +436,6 @@ def test_rendered_grade_py_enforces_pass_to_pass_set(tmp_path: Path) -> None:
     )
     (tests_dir / "fail_to_pass.json").write_text(
         json.dumps(["tests/test_feature_demo.py::test_new_feat"]),
-        encoding="utf-8",
-    )
-    (tests_dir / "pass_to_pass.json").write_text(
-        json.dumps(
-            [
-                "tests/test_existing.py::test_kept",
-                "tests/test_existing.py::test_deleted_by_agent",
-            ]
-        ),
         encoding="utf-8",
     )
 
@@ -459,8 +453,27 @@ def test_rendered_grade_py_enforces_pass_to_pass_set(tmp_path: Path) -> None:
     mod.TESTS_DIR = tests_dir
     mod.VERIFIER_DIR = verifier_dir
 
-    rc = mod.main()
-    assert rc == 0
+    # Cross-OS parametrize IDs (e.g. a\\b on Windows vs a/b on Linux) must still match baseline.
+    (tests_dir / "pass_to_pass.json").write_text(
+        json.dumps(["tests/test_existing.py::test_kept[a\\\\b]"]),
+        encoding="utf-8",
+    )
+    assert mod.main() == 0
+    ok_details = json.loads((verifier_dir / "details.json").read_text(encoding="utf-8"))
+    assert ok_details["reward"] == 1.0
+    assert ok_details["pass_to_pass"]["missing_count"] == 0
+
+    # Deleted/renamed baseline test must force reward 0.0.
+    (tests_dir / "pass_to_pass.json").write_text(
+        json.dumps(
+            [
+                "tests/test_existing.py::test_kept[a/b]",
+                "tests/test_existing.py::test_deleted_by_agent",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    assert mod.main() == 0
     details = json.loads((verifier_dir / "details.json").read_text(encoding="utf-8"))
     assert details["reward"] == 0.0
     assert details["pass_to_pass"]["missing_count"] == 1
