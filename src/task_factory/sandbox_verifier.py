@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import difflib
 import os
 import py_compile
 import re
@@ -11,11 +12,10 @@ import subprocess
 import sys
 import tempfile
 import uuid
+from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-import difflib
 from pathlib import Path
-from typing import Iterator
 
 from task_factory.models import (
     MutationResult,
@@ -54,6 +54,7 @@ def temporary_worktree(repo_dir: Path, base_commit: str) -> Iterator[Path]:
     finally:
         subprocess.run(
             ["git", "-C", str(repo_dir), "worktree", "remove", "--force", str(wt_dir)],
+            check=False,
             capture_output=True,
             text=True,
         )
@@ -107,29 +108,41 @@ def apply_edits_and_diff(worktree: Path, edits: list[SearchReplaceEdit]) -> str:
                 )
                 updated = "\n".join(new_lines) + ("\n" if norm_orig.endswith("\n") else "")
             else:
-                # Locate closest lines in the file so repair loops / agents see exact text.
+                # Locate up to 3 closest blocks in the file so multi-class files
+                # (like EchoingStdin.__repr__ vs Result.__repr__) show all matches.
                 first_tokens = [ln.strip() for ln in search_lines if len(ln.strip()) >= 8]
-                anchor_idx = 0
-                best_score = 0.0
+                anchor_indices: list[int] = []
                 if first_tokens:
                     probe = first_tokens[0]
                     for i, line in enumerate(orig_lines):
                         if probe in line:
-                            anchor_idx = max(0, i - 2)
-                            best_score = 1.0
-                            break
-                        ratio = difflib.SequenceMatcher(None, probe, line.strip()).ratio()
-                        if ratio > best_score:
-                            best_score = ratio
-                            anchor_idx = max(0, i - 2)
-                actual_excerpt = "\n".join(
-                    f"{anchor_idx + k + 1}: {orig_lines[anchor_idx + k]}"
-                    for k in range(min(30, len(orig_lines) - anchor_idx))
-                )
+                            anchor_indices.append(max(0, i - 2))
+                            if len(anchor_indices) >= 3:
+                                break
+                    if not anchor_indices:
+                        scored: list[tuple[float, int]] = []
+                        for i, line in enumerate(orig_lines):
+                            ratio = difflib.SequenceMatcher(None, probe, line.strip()).ratio()
+                            if ratio >= 0.45:
+                                scored.append((ratio, max(0, i - 2)))
+                        scored.sort(reverse=True)
+                        for _, idx_cand in scored[:3]:
+                            if all(abs(idx_cand - prev) > 15 for prev in anchor_indices):
+                                anchor_indices.append(idx_cand)
+                if not anchor_indices:
+                    anchor_indices = [0]
+                snippets = []
+                for anchor_idx in anchor_indices:
+                    block = "\n".join(
+                        f"{anchor_idx + k + 1}: {orig_lines[anchor_idx + k]}"
+                        for k in range(min(22, len(orig_lines) - anchor_idx))
+                    )
+                    snippets.append(block)
+                actual_excerpt = "\n---\n".join(snippets)
                 raise EditApplicationError(
                     f"Search block not found in {rel} (exact and stripped-line match failed).\n"
                     f"Attempted search:\n{norm_search[:300]}\n\n"
-                    f"Actual lines around closest match in {rel}:\n{actual_excerpt}"
+                    f"Actual lines around closest match(es) in {rel}:\n{actual_excerpt}"
                 )
 
         target.write_text(updated, encoding="utf-8", newline="\n")
@@ -161,6 +174,26 @@ def compute_harbor_reward(
     return round(f2p_passed / f2p_total, 4)
 
 
+def check_mutation_threshold(
+    result: SandboxCheckResult,
+    min_score: float = 0.85,
+) -> str | None:
+    """Return a diagnostic message if AST mutation score is below `min_score`."""
+    if result.mutants_total <= 0 or result.mutation_score >= min_score:
+        return None
+    surviving = [
+        f"L{m.line_no}: {m.mutation_description}"
+        for m in result.mutation_details
+        if not m.killed
+    ]
+    pct = round(min_score * 100)
+    return (
+        f"Mutation testing coverage below {pct}% "
+        f"({result.mutants_killed}/{result.mutants_total} killed). "
+        f"Add/strengthen assertions in test_file_content to catch surviving mutants: {surviving}"
+    )
+
+
 def _run_pytest_targets(
     worktree: Path,
     targets: list[str],
@@ -187,6 +220,7 @@ def _run_pytest_targets(
             cmd,
             cwd=str(worktree),
             env=env,
+            check=False,
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -437,10 +471,19 @@ def run_mutation_testing(
     return results
 
 
-def run_static_checks(worktree: Path, patch_diff: str, test_file_rel: str) -> list[str]:
-    """Verify syntax and bytecode compilation on all modified source files and test files."""
+def run_static_checks(
+    worktree: Path,
+    patch_diff: str,
+    test_file_rel: str,
+    *,
+    python_exe: str | None = None,
+) -> list[str]:
+    """Verify syntax, critical ruff rules, and strict mypy on modified source files."""
     errors: list[str] = []
-    files_to_check = set(_extract_changed_lines(patch_diff).keys())
+    changed_src = sorted(
+        rel for rel in _extract_changed_lines(patch_diff) if rel.endswith(".py")
+    )
+    files_to_check = set(changed_src)
     files_to_check.add(test_file_rel)
 
     for rel in sorted(files_to_check):
@@ -453,6 +496,43 @@ def run_static_checks(worktree: Path, patch_diff: str, test_file_rel: str) -> li
             py_compile.compile(str(path), doraise=True)
         except py_compile.PyCompileError as exc:
             errors.append(f"Static compile error in {rel}: {exc}")
+
+    if errors:
+        return errors
+
+    scripts_dir = Path(python_exe or sys.executable).parent
+    ruff_exe = shutil.which("ruff") or (
+        str(scripts_dir / "ruff.exe") if (scripts_dir / "ruff.exe").is_file() else None
+    )
+    if ruff_exe and changed_src:
+        ruff_proc = subprocess.run(
+            [ruff_exe, "check", "--select=E9,F,B", *changed_src],
+            cwd=str(worktree),
+            check=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        if ruff_proc.returncode != 0:
+            errors.append(f"Ruff lint error in modified files:\n{ruff_proc.stdout.strip()}")
+
+    mypy_exe = shutil.which("mypy") or (
+        str(scripts_dir / "mypy.exe") if (scripts_dir / "mypy.exe").is_file() else None
+    )
+    if mypy_exe and any(rel.startswith("src/") for rel in changed_src):
+        mypy_proc = subprocess.run(
+            [mypy_exe, "--platform", "linux", "src"],
+            cwd=str(worktree),
+            check=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        if mypy_proc.returncode != 0:
+            errors.append(f"Mypy strict type error:\n{mypy_proc.stdout.strip()[:1200]}")
+
     return errors
 
 
@@ -485,7 +565,7 @@ def verify_task_in_worktree(
         )
 
         # 1. Fast baseline (nop) check on fail_to_pass tests first.
-        f2p_pass, f2p_fail, f2p_out = _run_pytest_targets(
+        f2p_pass, f2p_fail, _f2p_out = _run_pytest_targets(
             wt, [test_file_rel], python_exe=python_exe
         )
         result.baseline_f2p_passed = len(f2p_pass)
@@ -511,6 +591,7 @@ def verify_task_in_worktree(
         patch_file.write_text(patch_diff.replace("\r\n", "\n"), encoding="utf-8", newline="\n")
         apply_proc = subprocess.run(
             ["git", "-C", str(wt), "apply", str(patch_file)],
+            check=False,
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -523,7 +604,9 @@ def verify_task_in_worktree(
             diagnostics.append(msg)
             return result, "\n\n".join(diagnostics)
 
-        static_errs = run_static_checks(wt, patch_diff, test_file_rel)
+        static_errs = run_static_checks(
+            wt, patch_diff, test_file_rel, python_exe=python_exe
+        )
         if static_errs:
             msg = "\n".join(static_errs)
             result.errors.append(msg)

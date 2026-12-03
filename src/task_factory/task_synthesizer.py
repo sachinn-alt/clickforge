@@ -5,6 +5,8 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+from pydantic import BaseModel, Field
+
 from task_factory.llm_client import generate_structured
 from task_factory.models import (
     FeatureIdea,
@@ -15,6 +17,7 @@ from task_factory.models import (
 from task_factory.sandbox_verifier import (
     EditApplicationError,
     apply_edits_and_diff,
+    check_mutation_threshold,
     temporary_worktree,
     verify_task_in_worktree,
 )
@@ -93,6 +96,59 @@ def extract_relevant_core_sections(core_text: str, query_text: str) -> str:
             chunks.append("\n".join(lines[node.lineno - 1 : node.end_lineno]))
 
     return "\n\n".join(chunks) + "\n"
+
+
+class SpecAlignmentReport(BaseModel):
+    """Audit verifying instruction.md covers every tested contract without spoilers."""
+
+    aligned: bool
+    gaps: list[str] = Field(default_factory=list)
+    refined_instruction_md: str = ""
+
+
+def audit_spec_alignment(
+    *,
+    api_key: str,
+    model: str,
+    instruction_md: str,
+    test_file_content: str,
+    patch_diff: str,
+) -> str:
+    """Ensure instruction.md unambiguously documents every parameter, behavior, and error tested."""
+    prompt = f"""Audit the benchmark feature specification (`instruction_md`) against the evaluation tests (`test_file_content`) and reference diff (`patch_diff`).
+
+Your goal: verify that a blind coding engineer reading ONLY `instruction_md` knows EVERY public class/function/parameter name, default value, export path (`click.X` vs submodule), behavioral flag (e.g., `ordered=False`), edge case (e.g., `min=None`), and exact exception type / error message phrase asserted in `test_file_content`.
+
+Rules:
+- If `instruction_md` already specifies everything clearly, set `aligned=true` and leave `refined_instruction_md` empty.
+- If ANY detail tested in `test_file_content` is omitted or ambiguous in `instruction_md`, set `aligned=false`, list the gaps, and output an improved `refined_instruction_md` keeping all 5 required headings (`# Title`, `## Overview`, `## Public API`, `## Behavioral Requirements`, `## Edge Cases & Error Handling`, `## Examples`).
+- NEVER mention test file names, test function names, Harbor, `fail_to_pass`, `pass_to_pass`, or `patch.diff` inside `refined_instruction_md`.
+
+=== CURRENT instruction_md ===
+{instruction_md}
+
+=== test_file_content ===
+{test_file_content}
+
+=== patch_diff (for parameter/export verification) ===
+{patch_diff[:4000]}
+"""
+    try:
+        report, _ = generate_structured(
+            api_key=api_key,
+            model=model,
+            prompt=prompt,
+            response_schema=SpecAlignmentReport,
+            temperature=0.1,
+        )
+    except Exception:  # noqa: BLE001
+        return instruction_md
+
+    if not report.aligned and report.refined_instruction_md.strip():
+        candidate = report.refined_instruction_md.strip()
+        if not validate_instruction_spec(candidate):
+            return candidate
+    return instruction_md
 
 
 def _read_relevant_sources(
@@ -281,17 +337,20 @@ def synthesize_and_verify_task(
             max_mutants=max_mutants,
             python_exe=python_exe,
         )
-        if run_mutations and result.mutants_total > 0 and result.mutants_killed == 0:
-            surviving = [m.mutation_description for m in result.mutation_details]
-            mut_msg = (
-                "Mutation testing check failed: 0 mutants were killed by fail_to_pass tests. "
-                f"Strengthen assertions to detect mutations such as: {surviving}"
-            )
+        mut_msg = check_mutation_threshold(result, min_score=0.85) if run_mutations else None
+        if mut_msg is not None:
             result.errors.append(mut_msg)
             diag = f"{diag}\n\n{mut_msg}".strip()
 
         last_result = result
         if result.baseline_reward == 0.0 and result.oracle_reward == 1.0 and not result.errors:
+            payload.instruction_md = audit_spec_alignment(
+                api_key=api_key,
+                model=model,
+                instruction_md=payload.instruction_md,
+                test_file_content=payload.test_file_content,
+                patch_diff=patch_diff,
+            )
             return payload, patch_diff, result, attempt
 
         feedback = (

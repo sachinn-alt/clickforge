@@ -9,9 +9,13 @@ from pathlib import Path
 import pytest
 
 from task_factory import agent_evaluator
-from task_factory.agent_evaluator import BlindAgentSolution, evaluate_task_with_blind_agent
+from task_factory.agent_evaluator import (
+    BlindAgentSolution,
+    evaluate_task_with_blind_agent,
+)
 from task_factory.diversity_planner import audit_diversity
 from task_factory.harbor_packager import (
+    _render_grade_py,
     package_harbor_task,
     validate_harbor_package,
 )
@@ -19,9 +23,7 @@ from task_factory.models import (
     ClickSubsystem,
     FeatureIdea,
     GeneratedTaskRecord,
-    MutationResult,
     RepoContext,
-    SandboxCheckResult,
     SearchReplaceEdit,
     SynthesizedTaskPayload,
 )
@@ -32,9 +34,13 @@ from task_factory.sandbox_verifier import (
     apply_edits_and_diff,
     compute_harbor_reward,
     generate_ast_mutants,
+    run_static_checks,
     verify_task_in_worktree,
 )
-from task_factory.task_synthesizer import sync_fail_to_pass_ids, validate_instruction_spec
+from task_factory.task_synthesizer import (
+    sync_fail_to_pass_ids,
+    validate_instruction_spec,
+)
 
 
 def _sample_ctx(local_path: str = "/tmp/click") -> RepoContext:
@@ -355,3 +361,107 @@ def test_index_click_modules_if_present() -> None:
     paths = {m.rel_path for m in mods}
     assert "src/click/core.py" in paths
     assert "src/click/formatting.py" in paths
+
+
+def test_apply_edits_reports_multiple_candidate_blocks(tmp_path: Path) -> None:
+    repo = tmp_path / "multi"
+    repo.mkdir()
+    src = (
+        "class Alpha:\n"
+        "    def __repr__(self) -> str:\n"
+        "        return 'alpha'\n\n"
+        "class Beta:\n"
+        "    def __repr__(self) -> str:\n"
+        "        return 'beta'\n"
+    )
+    (repo / "m.py").write_text(src, encoding="utf-8", newline="\n")
+    with pytest.raises(EditApplicationError) as exc_info:
+        apply_edits_and_diff(
+            repo,
+            [
+                SearchReplaceEdit(
+                    file_path="m.py",
+                    search="def __repr__(self) -> str:\n    return 'missing'",
+                    replace="def __repr__(self) -> str:\n    return 'updated'",
+                )
+            ],
+        )
+    msg = str(exc_info.value)
+    assert "---" in msg
+    assert "alpha" in msg
+    assert "beta" in msg
+
+
+def test_run_static_checks_catches_ruff_lint_issue(tmp_path: Path) -> None:
+    wt = tmp_path / "wt"
+    (wt / "src").mkdir(parents=True)
+    (wt / "tests").mkdir(parents=True)
+    (wt / "src" / "mod.py").write_text(
+        "def demo() -> int:\n    unused_var = 1\n    return 2\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    (wt / "tests" / "test_demo.py").write_text(
+        "def test_ok() -> None:\n    assert True\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    diff = "+++ b/src/mod.py\n@@ -1,2 +1,3 @@\n def demo() -> int:\n+    unused_var = 1\n"
+    errors = run_static_checks(wt, diff, "tests/test_demo.py")
+    assert any("Ruff lint error" in err and "unused_var" in err for err in errors)
+
+
+def test_rendered_grade_py_enforces_pass_to_pass_set(tmp_path: Path) -> None:
+    import importlib.util
+
+    app_dir = tmp_path / "app"
+    tests_dir = tmp_path / "tests"
+    verifier_dir = tmp_path / "verifier"
+    (app_dir / "src").mkdir(parents=True)
+    (app_dir / "tests").mkdir(parents=True)
+    tests_dir.mkdir(parents=True)
+
+    (app_dir / "tests" / "test_existing.py").write_text(
+        "def test_kept() -> None:\n    assert True\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    (tests_dir / "test_feature_demo.py").write_text(
+        "def test_new_feat() -> None:\n    assert True\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    (tests_dir / "fail_to_pass.json").write_text(
+        json.dumps(["tests/test_feature_demo.py::test_new_feat"]),
+        encoding="utf-8",
+    )
+    (tests_dir / "pass_to_pass.json").write_text(
+        json.dumps(
+            [
+                "tests/test_existing.py::test_kept",
+                "tests/test_existing.py::test_deleted_by_agent",
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    grade_path = tests_dir / "grade.py"
+    grade_path.write_text(
+        _render_grade_py("tests/test_feature_demo.py"),
+        encoding="utf-8",
+        newline="\n",
+    )
+    spec = importlib.util.spec_from_file_location("grade_test_mod", grade_path)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.APP_DIR = app_dir
+    mod.TESTS_DIR = tests_dir
+    mod.VERIFIER_DIR = verifier_dir
+
+    rc = mod.main()
+    assert rc == 0
+    details = json.loads((verifier_dir / "details.json").read_text(encoding="utf-8"))
+    assert details["reward"] == 0.0
+    assert details["pass_to_pass"]["missing_count"] == 1
+    assert "tests/test_existing.py::test_deleted_by_agent" in details["pass_to_pass"]["missing_names"]

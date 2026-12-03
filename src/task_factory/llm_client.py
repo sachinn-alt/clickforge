@@ -73,7 +73,10 @@ def generate_structured(
                             temperature=temperature,
                         ),
                     )
-                    parsed = response_schema.model_validate_json(response.text)
+                    parsed_text = response.text
+                    if not parsed_text:
+                        raise ValueError(f"{candidate_model} returned empty response text")
+                    parsed = response_schema.model_validate_json(parsed_text)
                     return parsed, candidate_model
                 except Exception as exc:  # noqa: BLE001 - fail over on any transport/API/parse error
                     last_err = exc

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 
 from pydantic import BaseModel, Field
@@ -77,7 +78,7 @@ def evaluate_task_with_blind_agent(
     api_key: str,
     model: str = "gemini-3.5-flash-lite",
     python_exe: str | None = None,
-    max_edit_retries: int = 2,
+    max_edit_retries: int = 3,
 ) -> tuple[float, int, int, int, str]:
     """Run a blind coding agent given ONLY instruction.md and grade against task tests.
 
@@ -116,8 +117,8 @@ Requirements:
     with temporary_worktree(repo_dir, ctx.base_commit) as wt:
         for attempt in range(max_edit_retries + 1):
             prompt = base_prompt if not edit_feedback else (
-                f"{base_prompt}\n\nYour previous SearchReplaceEdit failed to apply:\n{edit_feedback}\n"
-                "Fix the `search` block to match the exact substring in the source file."
+                f"{base_prompt}\n\nYour previous attempt failed:\n{edit_feedback}\n"
+                "Fix the `search` block or code/syntax issue cleanly."
             )
             try:
                 solution, used_model = generate_structured(
@@ -132,13 +133,33 @@ Requirements:
 
             try:
                 patch_diff = apply_edits_and_diff(wt, solution.edits)
-                break
             except EditApplicationError as exc:
-                import subprocess
-                subprocess.run(["git", "-C", str(wt), "checkout", "--", "."], capture_output=True)
+                subprocess.run(
+                    ["git", "-C", str(wt), "checkout", "--", "."],
+                    check=False,
+                    capture_output=True,
+                )
                 edit_feedback = str(exc)
                 if attempt == max_edit_retries:
                     return 0.0, 0, len(f2p_nodes), 0, f"Blind agent ({used_model}) edit error: {exc}"
+                continue
+
+            # Verify the blind agent's code doesn't break Click's own existing suite / imports
+            # before grading; give 1 recovery turn if existing Click tests/imports fail (zero feature-test leakage!).
+            p2p_pass, p2p_fail, p2p_out = _run_pytest_targets(
+                wt, ["tests"], python_exe=python_exe
+            )
+            if p2p_fail and attempt < max_edit_retries:
+                subprocess.run(
+                    ["git", "-C", str(wt), "checkout", "--", "."],
+                    check=False,
+                    capture_output=True,
+                )
+                edit_feedback = (
+                    f"Existing repository tests/imports failed ({p2p_fail[:5]}):\n{p2p_out[-1500:]}"
+                )
+                continue
+            break
 
         test_target = wt / test_rel
         test_target.parent.mkdir(parents=True, exist_ok=True)
@@ -146,9 +167,6 @@ Requirements:
 
         f2p_pass, f2p_fail, _ = _run_pytest_targets(
             wt, [test_rel], python_exe=python_exe
-        )
-        p2p_pass, p2p_fail, _ = _run_pytest_targets(
-            wt, ["tests"], python_exe=python_exe, ignore_paths=[test_rel]
         )
         f2p_total = len(f2p_pass) + len(f2p_fail)
         reward = compute_harbor_reward(len(f2p_pass), f2p_total, len(p2p_fail))

@@ -7,15 +7,16 @@ When testing command-line interfaces that write to both standard output (`stdout
 The following methods are added to the `click.testing.Result` class:
 
 - `assert_output(self, expected: str | bytes, ordered: bool = True) -> None`
-  Asserts that the captured mixed stream output matches the expected output. When `ordered=True` (default), the entire output (chronologically mixed `stdout` and `stderr`) must match `expected`. If `expected` is given as `bytes`, it is decoded using the runner's charset; if given as a `str`, it is compared against `self.output` (normalized line endings).
+  Asserts that the captured mixed stream output matches the expected output. When `ordered=True` (default), the entire output (chronologically mixed `stdout` and `stderr`) must match `expected`. When `ordered=False`, `expected` is checked as a substring/pattern present within the actual output. If `expected` is given as `bytes`, it is decoded using the runner's charset; if given as a `str`, it is compared or searched against `self.output` (normalized line endings).
 
 ## Behavioral Requirements
 1. The `Result` class MUST provide an `assert_output` method that verifies the chronological interleaving of stdout and stderr streams.
-2. When `ordered=True`, if the output does not match the expected string or bytes sequence, an `AssertionError` MUST be raised with a detailed description showing the mismatch.
-3. The method must handle both `str` and `bytes` inputs transparently, respecting `CliRunner.charset`.
+2. When `ordered=True`, if the output does not match the expected string or bytes sequence, an `AssertionError` MUST be raised with the message starting with "Output mismatch.".
+3. When `ordered=False`, if the expected string or bytes sequence is not found in the output, an `AssertionError` MUST be raised with the message starting with "Expected output pattern ".
+4. The method must handle both `str` and `bytes` inputs transparently, respecting `CliRunner.charset` and decoding with 'replace' error handling for bytes.
 
 ## Edge Cases & Error Handling
-- If `expected` is of an unsupported type, a `TypeError` must be raised.
+- If `expected` is of an unsupported type (neither `str` nor `bytes`), a `TypeError` must be raised with the message matching "Expected str or bytes".
 - If the output streams are empty and a non-empty expectation is provided, an `AssertionError` with a clear mismatch message must be raised.
 
 ## Examples
@@ -32,4 +33,5 @@ def cli():
 runner = CliRunner()
 result = runner.invoke(cli)
 result.assert_output("out1\nerr1\nout2\n")
+result.assert_output("err1", ordered=False)
 ```

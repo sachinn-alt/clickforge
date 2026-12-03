@@ -39,8 +39,8 @@
     </div>
     <div class="kpis">
       <div class="kpi"><div class="label">Harbor Validation Matrix</div><div class="val">5/5</div></div>
-      <div class="kpi"><div class="label">AST Mutation Kill Rate</div><div class="val">28/29 (97%)</div></div>
-      <div class="kpi"><div class="label">Blind Agent Mean Reward</div><div class="val">0.40</div></div>
+      <div class="kpi"><div class="label">AST Mutation Kill Rate</div><div class="val">29/29 (100%)</div></div>
+      <div class="kpi"><div class="label">Blind Agent Mean Reward</div><div class="val">0.60</div></div>
       <div class="kpi"><div class="label">Max Rule Jaccard Overlap</div><div class="val">0.17 &le; 0.45</div></div>
     </div>
     <h2>Validation Matrix Summary</h2>
@@ -49,7 +49,7 @@
         <tr><th>Task ID</th><th>Subsystem</th><th>Feature Axis</th><th>Status</th><th>Baseline (nop)</th><th>Oracle</th><th>AST Mutants</th><th>Blind Agent</th><th>Repairs</th></tr>
       </thead>
       <tbody>
-        <tr><td><code>core-context-resource-cleanup-callback</code></td><td><span class='sub'>core</span></td><td>Lifecycle resource management and cleanup callbacks</td><td><span class="pill pass">PASS</span></td><td>0.0 (4 fail)</td><td>1.0 (4 pass)</td><td>6/6 (100%)</td><td>1.00 (4/4)</td><td>3</td></tr><tr><td><code>termui-progress-bar-eta-formatter</code></td><td><span class='sub'>termui</span></td><td>progress bar display and formatting</td><td><span class="pill pass">PASS</span></td><td>0.0 (3 fail)</td><td>1.0 (3 pass)</td><td>5/5 (100%)</td><td>0.00 (0/3)</td><td>0</td></tr><tr><td><code>formatting-custom-definition-list-separator</code></td><td><span class='sub'>formatting</span></td><td>Help text layout and custom definition list formatting</td><td><span class="pill pass">PASS</span></td><td>0.0 (3 fail)</td><td>1.0 (3 pass)</td><td>6/6 (100%)</td><td>1.00 (3/3)</td><td>3</td></tr><tr><td><code>testing-cli-runner-mixed-stream-assertion</code></td><td><span class='sub'>testing</span></td><td>CLI execution test assertion helpers</td><td><span class="pill pass">PASS</span></td><td>0.0 (4 fail)</td><td>1.0 (4 pass)</td><td>6/6 (100%)</td><td>0.00 (0/4)</td><td>0</td></tr><tr><td><code>types-bounded-numeric-histogram-type</code></td><td><span class='sub'>types</span></td><td>Numerical parameter validation with discrete step constraints</td><td><span class="pill pass">PASS</span></td><td>0.0 (5 fail)</td><td>1.0 (5 pass)</td><td>5/6 (83%)</td><td>0.00 (0/1)</td><td>0</td></tr>
+        <tr><td><code>core-context-resource-cleanup-callback</code></td><td><span class='sub'>core</span></td><td>Lifecycle resource management and cleanup callbacks</td><td><span class="pill pass">PASS</span></td><td>0.0 (4 fail)</td><td>1.0 (4 pass)</td><td>6/6 (100%)</td><td>1.00 (4/4)</td><td>0</td></tr><tr><td><code>termui-progress-bar-eta-formatter</code></td><td><span class='sub'>termui</span></td><td>progress bar display and formatting</td><td><span class="pill pass">PASS</span></td><td>0.0 (3 fail)</td><td>1.0 (3 pass)</td><td>5/5 (100%)</td><td>0.00 (0/3)</td><td>0</td></tr><tr><td><code>formatting-custom-definition-list-separator</code></td><td><span class='sub'>formatting</span></td><td>Help text layout and custom definition list formatting</td><td><span class="pill pass">PASS</span></td><td>0.0 (3 fail)</td><td>1.0 (3 pass)</td><td>6/6 (100%)</td><td>1.00 (3/3)</td><td>3</td></tr><tr><td><code>testing-cli-runner-mixed-stream-assertion</code></td><td><span class='sub'>testing</span></td><td>CLI execution test assertion helpers</td><td><span class="pill pass">PASS</span></td><td>0.0 (4 fail)</td><td>1.0 (4 pass)</td><td>6/6 (100%)</td><td>1.00 (4/4)</td><td>0</td></tr><tr><td><code>types-bounded-numeric-histogram-type</code></td><td><span class='sub'>types</span></td><td>Numerical parameter validation with discrete step constraints</td><td><span class="pill pass">PASS</span></td><td>0.0 (7 fail)</td><td>1.0 (7 pass)</td><td>6/6 (100%)</td><td>0.00 (0/1)</td><td>4</td></tr>
       </tbody>
     </table>
     <h2>Diversity Audit (Pairwise Behavioral Rule Jaccard Similarity)</h2>
@@ -68,41 +68,41 @@
               <div class="card-body">
                 <p><strong>Feature Axis:</strong> Lifecycle resource management and cleanup callbacks |
                    <strong>Target Files:</strong> <code>src/click/core.py</code> |
-                   <strong>Blind Agent:</strong> model=gemini-3.5-flash-lite; f2p=4/4; p2p_passed=2351, p2p_failed=0; diff_lines=90</p>
+                   <strong>Blind Agent:</strong> model=gemini-3.5-flash-lite; f2p=4/4; p2p_passed=2351, p2p_failed=0; diff_lines=77</p>
                 <h4>Specification (<code>instruction.md</code>)</h4>
                 <pre># Add registered context resource cleanup hooks with status reporting
 
 ## Overview
-Introduce a new method on the `Context` class named `register_cleanup` that allows registering explicit cleanup functions with priority ordering. These cleanup callbacks execute upon context closure (i.e. when the context exits or closes), ensuring robust lifecycle resource management. If any cleanup callbacks raise exceptions, subsequent cleanup callbacks must still be executed, and any cleanup exceptions are aggregated or raised appropriately if no primary exception occurred.
+This feature introduces explicit context resource cleanup management in Click via the `Context.register_cleanup(callback, priority=0)` method. It allows users and extensions to register arbitrary cleanup functions that execute when a context tears down (closes or exits its managed block). Cleanup callbacks are ordered by integer priority in descending order (higher priority numbers run first), and callbacks with identical priorities execute in LIFO (last-in, first-out) order. If a cleanup callback raises an exception, subsequent cleanup callbacks still execute, and cleanup exceptions are handled gracefully or raised appropriately.
 
 ## Public API
-- `Context.register_cleanup(callback, priority=0)`
-  - Registers a callable resource cleanup function with an optional integer `priority` (default `0`).
-  - Higher priority values execute first. For callbacks sharing the same priority, LIFO (last-in, first-out) order is respected.
-  - Returns the registered `callback` function.
+- `Context.register_cleanup(callback: t.Callable[..., t.Any], priority: int = 0) -&gt; t.Callable[..., t.Any]`: Registers a cleanup callable with an optional integer priority (default `0`). Higher priority callbacks run first. Equal priority callbacks execute in LIFO order. Returns the registered callback function.
 
 ## Behavioral Requirements
-- Context must support `register_cleanup(callback, priority=0)` accepting callables.
-- When context closes or exits, registered cleanup callbacks are invoked in reverse priority order (highest priority first, then LIFO for ties).
-- If a cleanup callback raises an exception, subsequent callbacks must still be executed.
-- If cleanup callbacks raise exceptions and no active exception is being handled during context teardown, the first raised cleanup exception is raised (or exceptions are properly managed).
+- The `Context` class must maintain cleanup callbacks registered through `register_cleanup`.
+- When a context exits or closes (`Context.close()` or `Context.__exit__()`), cleanup callbacks are invoked after exiting or during teardown in reverse priority order (highest priority first, LIFO for ties).
+- If a cleanup callback raises an exception during execution, all subsequent cleanup callbacks in the queue must still be executed.
+- If cleanup callbacks raise exceptions and no other primary exception is active on the context exit, the first encountered exception among the cleanup exceptions is raised.
 
 ## Edge Cases &amp; Error Handling
-- Multiple failing cleanup callbacks: all callbacks must be invoked regardless of whether prior ones raise exceptions.
-- Reused contexts or multiple context exits: cleanup lists are properly reset upon context close.
+- Multiple cleanup callbacks registered with identical priorities execute in LIFO order.
+- If a cleanup callback raises an exception, other pending cleanup callbacks must not be skipped.
+- If multiple cleanup callbacks fail, the first raised exception is propagated when no exception was already active.
 
 ## Examples
 ```python
+import click
+
 @click.command()
 @click.pass_context
 def cli(ctx):
-    ctx.register_cleanup(lambda: cleanup_db(), priority=10)
-    ctx.register_cleanup(lambda: close_file(), priority=0)
+    ctx.register_cleanup(lambda: print(&quot;cleanup low&quot;), priority=0)
+    ctx.register_cleanup(lambda: print(&quot;cleanup high&quot;), priority=10)
 ```
 </pre>
                 <h4>Oracle Patch (<code>solution/patch.diff</code>)</h4>
                 <pre>diff --git a/src/click/core.py b/src/click/core.py
-index e4b6b57..ab794ec 100644
+index e4b6b57..f874ffb 100644
 --- a/src/click/core.py
 +++ b/src/click/core.py
 @@ -337,6 +337,7 @@ class Context:
@@ -154,9 +154,9 @@ index e4b6b57..ab794ec 100644
 +        )
 +        self._cleanup_callbacks = []
 +
-+        for _, _, cb in sorted_callbacks:
++        for item in sorted_callbacks:
 +            try:
-+                cb()
++                item[2]()
 +            except BaseException as e:
 +                cleanup_exceptions.append(e)
 +
@@ -185,49 +185,7 @@ index e4b6b57..ab794ec 100644
               <div class="card-body">
                 <p><strong>Feature Axis:</strong> progress bar display and formatting |
                    <strong>Target Files:</strong> <code>src/click/_termui_impl.py, src/click/termui.py</code> |
-                   <strong>Blind Agent:</strong> Blind agent (gemini-3.5-flash-lite) edit error: Search block not found in src/click/_termui_impl.py (exact and stripped-line match failed).
-Attempted search:
-    def __init__(
-        self,
-        iterable: cabc.Iterable[V] | None = None,
-        length: int | None = None,
-        label: str | None = None,
-        show_eta: bool = True,
-        show_percent: bool | None = None,
-        show_pos: bool = False,
-        item_show_func: t.Callable[[V | None
-
-Actual lines around closest match in src/click/_termui_impl.py:
-42: 
-43: class ProgressBar(t.Generic[V]):
-44:     def __init__(
-45:         self,
-46:         iterable: cabc.Iterable[V] | None,
-47:         length: int | None = None,
-48:         fill_char: str = &quot;#&quot;,
-49:         empty_char: str = &quot; &quot;,
-50:         bar_template: str = &quot;%(bar)s&quot;,
-51:         info_sep: str = &quot;  &quot;,
-52:         hidden: bool = False,
-53:         show_eta: bool = True,
-54:         show_percent: bool | None = None,
-55:         show_pos: bool = False,
-56:         item_show_func: t.Callable[[V | None], str | None] | None = None,
-57:         label: str | None = None,
-58:         file: t.TextIO | None = None,
-59:         color: bool | None = None,
-60:         update_min_steps: int = 1,
-61:         width: int = 30,
-62:     ) -&gt; None:
-63:         self.fill_char = fill_char
-64:         self.empty_char = empty_char
-65:         self.bar_template = bar_template
-66:         self.info_sep = info_sep
-67:         self.hidden = hidden
-68:         self.show_eta = show_eta
-69:         self.show_percent = show_percent
-70:         self.show_pos = show_pos
-71:         self.item_show_func = item_show_func</p>
+                   <strong>Blind Agent:</strong> model=gemini-3.5-flash-lite; f2p=0/3; p2p_passed=2304, p2p_failed=47; diff_lines=12 | failed=[&#x27;tests/test_feature_termui_progress_bar_eta_formatter.py::test_progressbar_custom_eta_formatter&#x27;, &#x27;tests/test_feature_termui_progress_bar_eta_formatter.py::test_progressbar_default_eta_formatter_when_none&#x27;, &#x27;tests/test_feature_termui_progress_bar_eta_formatter.py::test_progressbar_eta_formatter_callable_called&#x27;]</p>
                 <h4>Specification (<code>instruction.md</code>)</h4>
                 <pre># Add custom ETA formatting callback support to ProgressBar
 
@@ -344,7 +302,7 @@ index 8fe0085..1e4e131 100644
               <div class="card-body">
                 <p><strong>Feature Axis:</strong> Help text layout and custom definition list formatting |
                    <strong>Target Files:</strong> <code>src/click/formatting.py</code> |
-                   <strong>Blind Agent:</strong> model=gemini-3.5-flash-lite; f2p=3/3; p2p_passed=2351, p2p_failed=0; diff_lines=63</p>
+                   <strong>Blind Agent:</strong> model=gemini-3.5-flash-lite; f2p=3/3; p2p_passed=2351, p2p_failed=0; diff_lines=98</p>
                 <h4>Specification (<code>instruction.md</code>)</h4>
                 <pre># Add customizable separator support for HelpFormatter write_dl method
 
@@ -436,42 +394,7 @@ index c4aa2de..61a6fd5 100644
               <div class="card-body">
                 <p><strong>Feature Axis:</strong> CLI execution test assertion helpers |
                    <strong>Target Files:</strong> <code>src/click/testing.py</code> |
-                   <strong>Blind Agent:</strong> Blind agent (gemini-3.5-flash-lite) edit error: Search block not found in src/click/testing.py (exact and stripped-line match failed).
-Attempted search:
-    def __repr__(self) -&gt; str:
-        return f&quot;&lt;Result {self.exit_code}&gt;&quot;
-
-Actual lines around closest match in src/click/testing.py:
-64:         return iter(self._echo(x) for x in self._input)
-65: 
-66:     def __repr__(self) -&gt; str:
-67:         return repr(self._input)
-68: 
-69: 
-70: @contextlib.contextmanager
-71: def _pause_echo(stream: EchoingStdin | None) -&gt; cabc.Generator[None]:
-72:     if stream is None:
-73:         yield
-74:     else:
-75:         stream._paused = True
-76:         yield
-77:         stream._paused = False
-78: 
-79: 
-80: class _FDCapture:
-81:     &quot;&quot;&quot;Redirect a file descriptor to a temporary file for capture.
-82: 
-83:     Saves the current target of *targetfd* via :func:`os.dup`, then
-84:     redirects it to a temporary file via :func:`os.dup2`. On
-85:     :meth:`stop`, restores the original ``fd`` and returns the captured
-86:     bytes. Inspired by Pytest&#x27;s ``FDCapture``.
-87: 
-88:     .. versionadded:: 8.4.0
-89:     &quot;&quot;&quot;
-90: 
-91:     _targetfd: int
-92:     saved_fd: int
-93:     _tmpfile: t.BinaryIO | None</p>
+                   <strong>Blind Agent:</strong> model=gemini-3.5-flash-lite; f2p=4/4; p2p_passed=2351, p2p_failed=0; diff_lines=28</p>
                 <h4>Specification (<code>instruction.md</code>)</h4>
                 <pre># Add mixed stdout and stderr assertion methods to CliRunner result
 
@@ -482,15 +405,16 @@ When testing command-line interfaces that write to both standard output (`stdout
 The following methods are added to the `click.testing.Result` class:
 
 - `assert_output(self, expected: str | bytes, ordered: bool = True) -&gt; None`
-  Asserts that the captured mixed stream output matches the expected output. When `ordered=True` (default), the entire output (chronologically mixed `stdout` and `stderr`) must match `expected`. If `expected` is given as `bytes`, it is decoded using the runner&#x27;s charset; if given as a `str`, it is compared against `self.output` (normalized line endings).
+  Asserts that the captured mixed stream output matches the expected output. When `ordered=True` (default), the entire output (chronologically mixed `stdout` and `stderr`) must match `expected`. When `ordered=False`, `expected` is checked as a substring/pattern present within the actual output. If `expected` is given as `bytes`, it is decoded using the runner&#x27;s charset; if given as a `str`, it is compared or searched against `self.output` (normalized line endings).
 
 ## Behavioral Requirements
 1. The `Result` class MUST provide an `assert_output` method that verifies the chronological interleaving of stdout and stderr streams.
-2. When `ordered=True`, if the output does not match the expected string or bytes sequence, an `AssertionError` MUST be raised with a detailed description showing the mismatch.
-3. The method must handle both `str` and `bytes` inputs transparently, respecting `CliRunner.charset`.
+2. When `ordered=True`, if the output does not match the expected string or bytes sequence, an `AssertionError` MUST be raised with the message starting with &quot;Output mismatch.&quot;.
+3. When `ordered=False`, if the expected string or bytes sequence is not found in the output, an `AssertionError` MUST be raised with the message starting with &quot;Expected output pattern &quot;.
+4. The method must handle both `str` and `bytes` inputs transparently, respecting `CliRunner.charset` and decoding with &#x27;replace&#x27; error handling for bytes.
 
 ## Edge Cases &amp; Error Handling
-- If `expected` is of an unsupported type, a `TypeError` must be raised.
+- If `expected` is of an unsupported type (neither `str` nor `bytes`), a `TypeError` must be raised with the message matching &quot;Expected str or bytes&quot;.
 - If the output streams are empty and a non-empty expectation is provided, an `AssertionError` with a clear mismatch message must be raised.
 
 ## Examples
@@ -507,6 +431,7 @@ def cli():
 runner = CliRunner()
 result = runner.invoke(cli)
 result.assert_output(&quot;out1\nerr1\nout2\n&quot;)
+result.assert_output(&quot;err1&quot;, ordered=False)
 ```
 </pre>
                 <h4>Oracle Patch (<code>solution/patch.diff</code>)</h4>
@@ -557,51 +482,42 @@ index 58696e9..3aaee0e 100644
               <div class="card-body">
                 <p><strong>Feature Axis:</strong> Numerical parameter validation with discrete step constraints |
                    <strong>Target Files:</strong> <code>src/click/types.py</code> |
-                   <strong>Blind Agent:</strong> model=gemini-3.5-flash-lite; f2p=0/1; p2p_passed=0, p2p_failed=1; diff_lines=84 | failed=[&#x27;tests/test_feature_types_bounded_numeric_histogram_type.py&#x27;]</p>
+                   <strong>Blind Agent:</strong> model=gemini-3.5-flash-lite; f2p=0/1; p2p_passed=0, p2p_failed=1; diff_lines=68 | failed=[&#x27;tests/test_feature_types_bounded_numeric_histogram_type.py&#x27;]</p>
                 <h4>Specification (<code>instruction.md</code>)</h4>
-                <pre># Add a Bounded Integer Range Type with Step Size Validation
+                <pre># Add a bounded integer range type with step size validation
 
 ## Overview
-This feature introduces a specialized integer parameter type, `IntStepRange`, which extends `IntRange`. In addition to validating that an input integer falls within a minimum and maximum boundary, `IntStepRange` validates that the integer is an exact multiple of a specified step size relative to the minimum boundary (or zero if no minimum is specified).
+This feature introduces `click.IntStepRange`, a specialized parameter type subclassing `click.IntRange`. It validates that parsed integer values fall within a specified minimum and maximum range (supporting open/closed boundaries and clamping) and additionally enforces that the input integer is an exact multiple of a given step size relative to the minimum boundary (or zero if no minimum is specified).
 
 ## Public API
-- Module: `click.types` (exported at top-level in `click` and `click.types`).
-- Class: `IntStepRange` inheriting from `IntRange`.
-- Constructor signature:
-  ```python
-  def __init__(
-      self,
-      min: int | None = None,
-      max: int | None = None,
-      min_open: bool = False,
-      max_open: bool = False,
-      clamp: bool = False,
-      step: int = 1,
-  ) -&gt; None:
-  ```
-- Attributes &amp; Methods:
-  - `step`: `int` representing the step constraint (must be positive).
-  - Inherits all methods and properties from `IntRange`, overriding range description, range validation, and info dictionaries.
+- `click.IntStepRange`: Class available at the top-level `click` module and in `click.types`.
+- Constructor parameters:
+  - `min`: `int | None` (default: `None`)
+  - `max`: `int | None` (default: `None`)
+  - `min_open`: `bool` (default: `False`)
+  - `max_open`: `bool` (default: `False`)
+  - `clamp`: `bool` (default: `False`)
+  - `step`: `int` (default: `1`)
 
 ## Behavioral Requirements
-1. `IntStepRange` must accept `min`, `max`, `min_open`, `max_open`, `clamp`, and `step` parameters during initialization.
-2. The `step` parameter must be a positive integer (greater than zero); if `step &lt;= 0`, a `ValueError` must be raised during initialization.
-3. Conversion must validate range constraints as inherited from `IntRange`.
-4. Conversion must validate step constraints: the parsed integer minus the base boundary (or `0` if `min` is `None`) must be evenly divisible by `step` (`(rv - base) % step == 0`).
-5. If the step validation fails, conversion must fail with a descriptive `BadParameter` error.
-6. The generated metavar and help strings (`_describe_range` or info dict representation) must accurately describe the numeric range and step constraint (e.g. including step information if applicable or handled cleanly).
+- `IntStepRange` must accept `min`, `max`, `min_open`, `max_open`, `clamp`, and `step` during initialization.
+- Initializing `IntStepRange` with a `step` less than or equal to `0` must raise a `ValueError` with the message ``&quot;Step must be greater than 0.&quot;``.
+- Conversion must first inherit range validation from `IntRange`. If the value is within range, it must then verify that ``(rv - base) % self.step == 0``, where `base` is `self.min` if `self.min is not None` else `0`.
+- If step size validation fails, conversion must fail with a descriptive `BadParameter` error using the message: `_{ &quot;{value} is not a valid step multiple of {step}.&quot; }.format(value=rv, step=self.step)`.
+- The name of the type (`name`) must be set to ``&quot;integer step range&quot;``.
 
 ## Edge Cases &amp; Error Handling
-- Non-integer input or values outside the `min`/`max` range raise `BadParameter` via standard `IntRange` behavior.
-- Values within `min`/`max` but violating step constraints (e.g. `min=0`, `step=5`, value `3`) raise `BadParameter` with a message indicating the value does not match the required step multiple/range.
-- Clamping interacts with step bounds or operates correctly according to `IntRange` logic.
+- Passing non-integer values raises standard integer parsing errors from `IntParamType`.
+- Values outside the `min`/`max` bounds fail or clamp according to base `IntRange` rules before step validation.
+- Step sizes `&lt;= 0` raise `ValueError` immediately upon instantiation.
+- Testing with step `1` (or verifying base behavior when step `1` is used) correctly accepts all integers within bounds.
 
 ## Examples
 ```python
 import click
 
 @click.command()
-@click.option(&quot;--count&quot;, type=click.IntStepRange(min=0, max=100, step=5))
+@click.option(&quot;--count&quot;, type=click.IntStepRange(min=0, max=10, step=2))
 def cli(count):
     click.echo(f&quot;Count: {count}&quot;)
 ```
@@ -620,21 +536,13 @@ index a34ab02..a8cfe74 100644
  from .types import Path as Path
  from .types import STRING as STRING
 diff --git a/src/click/types.py b/src/click/types.py
-index b6e98a9..6066ebf 100644
+index b6e98a9..fe36837 100644
 --- a/src/click/types.py
 +++ b/src/click/types.py
-@@ -765,6 +765,60 @@ class IntRange(_NumberRangeBase[int, int], IntParamType):
+@@ -765,6 +765,46 @@ class IntRange(_NumberRangeBase[int, int], IntParamType):
          return bound + dir
  
  
-+if t.TYPE_CHECKING:
-+    class IntStepRangeInfoDict(NumberRangeInfoDict[int]):
-+        step: int
-+else:
-+    class IntStepRangeInfoDict(NumberRangeInfoDict):
-+        step: int
-+
-+
 +class IntStepRange(IntRange):
 +    &quot;&quot;&quot;Restrict an :data:`click.INT` value to a range of accepted
 +    values with a step size constraint.
@@ -656,14 +564,8 @@ index b6e98a9..6066ebf 100644
 +            min=min, max=max, min_open=min_open, max_open=max_open, clamp=clamp
 +        )
 +        if step &lt;= 0:
-+            raise ValueError(&quot;Step must be greater than zero.&quot;)
++            raise ValueError(&quot;Step must be greater than 0.&quot;)
 +        self.step = step
-+
-+    def to_info_dict(self) -&gt; IntStepRangeInfoDict:
-+        return {
-+            &quot;step&quot;: self.step,
-+            **super().to_info_dict(),
-+        }
 +
 +    def convert(
 +        self, value: t.Any, param: Parameter | None, ctx: Context | None
@@ -672,8 +574,8 @@ index b6e98a9..6066ebf 100644
 +        base = self.min if self.min is not None else 0
 +        if (rv - base) % self.step != 0:
 +            self.fail(
-+                _(&quot;{value} is not a valid step multiple of {step} from {base}.&quot;).format(
-+                    value=rv, step=self.step, base=base
++                _(&quot;{value} is not a valid step multiple of {step}.&quot;).format(
++                    value=rv, step=self.step
 +                ),
 +                param,
 +                ctx,
@@ -685,8 +587,8 @@ index b6e98a9..6066ebf 100644
      name = &quot;float&quot;
      _number_class = float
 </pre>
-                <h4>AST Mutation Testing (5/6 (83%))</h4>
-                <ul><li><code>M1</code> L796 (Flip comparison &#x27;&lt;=&#x27; to &#x27;&gt;&#x27;) — <b>KILLED</b> (5/5 f2p failed)</li><li><code>M2</code> L810 (Flip identity &#x27;is not&#x27; to &#x27;is&#x27;) — SURVIVED (0/5 f2p failed)</li><li><code>M3</code> L811 (Flip comparison &#x27;!=&#x27; to &#x27;==&#x27;) — <b>KILLED</b> (2/5 f2p failed)</li><li><code>M4</code> L801 (Replace return value with None) — <b>KILLED</b> (1/5 f2p failed)</li><li><code>M5</code> L819 (Replace return value with None) — <b>KILLED</b> (1/5 f2p failed)</li><li><code>M6</code> L793 (Delete standalone call statement) — <b>KILLED</b> (4/5 f2p failed)</li></ul>
+                <h4>AST Mutation Testing (6/6 (100%))</h4>
+                <ul><li><code>M1</code> L788 (Flip comparison &#x27;&lt;=&#x27; to &#x27;&gt;&#x27;) — <b>KILLED</b> (7/7 f2p failed)</li><li><code>M2</code> L796 (Flip identity &#x27;is not&#x27; to &#x27;is&#x27;) — <b>KILLED</b> (1/7 f2p failed)</li><li><code>M3</code> L797 (Flip comparison &#x27;!=&#x27; to &#x27;==&#x27;) — <b>KILLED</b> (4/7 f2p failed)</li><li><code>M4</code> L805 (Replace return value with None) — <b>KILLED</b> (3/7 f2p failed)</li><li><code>M5</code> L785 (Delete standalone call statement) — <b>KILLED</b> (5/7 f2p failed)</li><li><code>M6</code> L788 (Perturb integer constant 0 -&gt; 1) — <b>KILLED</b> (1/7 f2p failed)</li></ul>
               </div>
             </details>
             

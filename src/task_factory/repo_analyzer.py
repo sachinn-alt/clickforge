@@ -150,6 +150,7 @@ def run_baseline_pytest(repo_dir: Path, python_exe: str | None = None) -> tuple[
             [py, "-m", "pytest", "-q", f"--junitxml={junit_path}"],
             cwd=str(repo_dir),
             env=env,
+            check=False,
             capture_output=True,
             text=True,
             encoding="utf-8",

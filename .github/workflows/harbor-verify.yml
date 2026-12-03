@@ -18,7 +18,11 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install ClickForge
-        run: pip install --upgrade pip && pip install -e .
+        run: pip install --upgrade pip && pip install -e . ruff mypy
+      - name: Run Ruff & Mypy checks
+        run: |
+          ruff check src tests
+          mypy src --ignore-missing-imports
       - name: Run Task Factory unit tests
         run: pytest -v
       - name: Verify ClickForge Docker image builds

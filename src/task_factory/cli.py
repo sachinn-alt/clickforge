@@ -6,7 +6,7 @@ import argparse
 import json
 import shutil
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from task_factory.agent_evaluator import evaluate_task_with_blind_agent
@@ -19,6 +19,7 @@ from task_factory.diversity_planner import (
 from task_factory.harbor_packager import (
     is_docker_available,
     package_harbor_task,
+    refresh_harbor_verifier,
     run_harbor_cli_checks,
     validate_harbor_package,
 )
@@ -30,8 +31,14 @@ from task_factory.models import (
 )
 from task_factory.repo_analyzer import analyze_repository
 from task_factory.report_generator import generate_html_report
-from task_factory.sandbox_verifier import verify_task_in_worktree
-from task_factory.task_synthesizer import synthesize_and_verify_task
+from task_factory.sandbox_verifier import (
+    check_mutation_threshold,
+    verify_task_in_worktree,
+)
+from task_factory.task_synthesizer import (
+    audit_spec_alignment,
+    synthesize_and_verify_task,
+)
 
 
 def _write_evidence_summary(
@@ -41,7 +48,7 @@ def _write_evidence_summary(
 ) -> None:
     evidence_dir.mkdir(parents=True, exist_ok=True)
     report = {
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": datetime.now(UTC).isoformat(),
         "repository": ctx.repo_name,
         "base_ref": ctx.base_ref,
         "base_commit": ctx.base_commit,
@@ -233,7 +240,12 @@ def run_factory(config: FactoryConfig) -> list[GeneratedTaskRecord]:
     return records
 
 
-def repair_failed_tasks(config: FactoryConfig, *, fresh: bool = False) -> list[GeneratedTaskRecord]:
+def repair_failed_tasks(
+    config: FactoryConfig,
+    *,
+    fresh: bool = False,
+    refresh_passing: bool = False,
+) -> list[GeneratedTaskRecord]:
     """Re-synthesize only failed tasks from validation_report.json, keeping passing tasks."""
     config.resolve_paths()
     report_path = config.evidence_dir / "validation_report.json"
@@ -256,6 +268,24 @@ def repair_failed_tasks(config: FactoryConfig, *, fresh: bool = False) -> list[G
     for idx, rec in enumerate(existing_records, start=1):
         if rec.verification.passed_matrix:
             print(f"  --> ({idx}/{len(existing_records)}) Keeping verified passing task {rec.idea.task_id}.")
+            if refresh_passing:
+                keep_dir = Path(rec.task_dir)
+                refresh_harbor_verifier(keep_dir)
+                inst_path = keep_dir / "instruction.md"
+                f2p_path = keep_dir / "tests" / "fail_to_pass.json"
+                if inst_path.is_file() and f2p_path.is_file():
+                    f2p_nodes = json.loads(f2p_path.read_text(encoding="utf-8"))
+                    test_path = keep_dir / "tests" / Path(f2p_nodes[0].split("::")[0]).name
+                    if test_path.is_file():
+                        aligned = audit_spec_alignment(
+                            api_key=api_key,
+                            model=config.gemini_model,
+                            instruction_md=inst_path.read_text(encoding="utf-8"),
+                            test_file_content=test_path.read_text(encoding="utf-8"),
+                            patch_diff=rec.patch_diff,
+                        )
+                        inst_path.write_text(aligned.strip() + "\n", encoding="utf-8", newline="\n")
+                rec.verification.harbor_schema_valid = validate_harbor_package(keep_dir)
             updated.append(rec)
             continue
 
@@ -414,6 +444,7 @@ def verify_existing_tasks(config: FactoryConfig) -> list[SandboxCheckResult]:
     for task_dir in sorted(config.output_dir.iterdir()):
         if not task_dir.is_dir():
             continue
+        print(f"  --> Verifying {task_dir.name}...", flush=True)
         harbor_ok = validate_harbor_package(task_dir)
         patch_path = task_dir / "solution" / "patch.diff"
         f2p_path = task_dir / "tests" / "fail_to_pass.json"
@@ -440,6 +471,9 @@ def verify_existing_tasks(config: FactoryConfig) -> list[SandboxCheckResult]:
             run_mutations=config.run_mutation_tests,
             max_mutants=config.max_mutants_per_task,
         )
+        mut_err = check_mutation_threshold(res, min_score=0.85) if config.run_mutation_tests else None
+        if mut_err is not None:
+            res.errors.append(mut_err)
         res.harbor_schema_valid = harbor_ok
         if docker_ok:
             run_harbor_cli_checks(task_dir, config.evidence_dir / "harbor_runs")
@@ -519,6 +553,7 @@ def build_parser() -> argparse.ArgumentParser:
     rep_p.add_argument("--no-mutations", action="store_true")
     rep_p.add_argument("--no-eval-agent", action="store_true")
     rep_p.add_argument("--fresh", action="store_true")
+    rep_p.add_argument("--refresh-passing", action="store_true")
 
     ev_p = sub.add_parser("eval-agent", help="Run blind agent solvability check across tasks")
     ev_p.add_argument("--repo-path", type=Path, default=Path("repos/click"))
@@ -576,7 +611,11 @@ def main(argv: list[str] | None = None) -> int:
             run_mutation_tests=not args.no_mutations,
             run_blind_agent_eval=not args.no_eval_agent,
         )
-        records = repair_failed_tasks(cfg, fresh=args.fresh)
+        records = repair_failed_tasks(
+            cfg,
+            fresh=args.fresh,
+            refresh_passing=args.refresh_passing,
+        )
         all_ok = all(r.verification.passed_matrix for r in records)
         return 0 if all_ok else 1
 

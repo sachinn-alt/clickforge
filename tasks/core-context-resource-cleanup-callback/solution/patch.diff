@@ -1,5 +1,5 @@
 diff --git a/src/click/core.py b/src/click/core.py
-index e4b6b57..ab794ec 100644
+index e4b6b57..f874ffb 100644
 --- a/src/click/core.py
 +++ b/src/click/core.py
 @@ -337,6 +337,7 @@ class Context:
@@ -51,9 +51,9 @@ index e4b6b57..ab794ec 100644
 +        )
 +        self._cleanup_callbacks = []
 +
-+        for _, _, cb in sorted_callbacks:
++        for item in sorted_callbacks:
 +            try:
-+                cb()
++                item[2]()
 +            except BaseException as e:
 +                cleanup_exceptions.append(e)
 +

@@ -11,21 +11,13 @@ index a34ab02..a8cfe74 100644
  from .types import Path as Path
  from .types import STRING as STRING
 diff --git a/src/click/types.py b/src/click/types.py
-index b6e98a9..6066ebf 100644
+index b6e98a9..fe36837 100644
 --- a/src/click/types.py
 +++ b/src/click/types.py
-@@ -765,6 +765,60 @@ class IntRange(_NumberRangeBase[int, int], IntParamType):
+@@ -765,6 +765,46 @@ class IntRange(_NumberRangeBase[int, int], IntParamType):
          return bound + dir
  
  
-+if t.TYPE_CHECKING:
-+    class IntStepRangeInfoDict(NumberRangeInfoDict[int]):
-+        step: int
-+else:
-+    class IntStepRangeInfoDict(NumberRangeInfoDict):
-+        step: int
-+
-+
 +class IntStepRange(IntRange):
 +    """Restrict an :data:`click.INT` value to a range of accepted
 +    values with a step size constraint.
@@ -47,14 +39,8 @@ index b6e98a9..6066ebf 100644
 +            min=min, max=max, min_open=min_open, max_open=max_open, clamp=clamp
 +        )
 +        if step <= 0:
-+            raise ValueError("Step must be greater than zero.")
++            raise ValueError("Step must be greater than 0.")
 +        self.step = step
-+
-+    def to_info_dict(self) -> IntStepRangeInfoDict:
-+        return {
-+            "step": self.step,
-+            **super().to_info_dict(),
-+        }
 +
 +    def convert(
 +        self, value: t.Any, param: Parameter | None, ctx: Context | None
@@ -63,8 +49,8 @@ index b6e98a9..6066ebf 100644
 +        base = self.min if self.min is not None else 0
 +        if (rv - base) % self.step != 0:
 +            self.fail(
-+                _("{value} is not a valid step multiple of {step} from {base}.").format(
-+                    value=rv, step=self.step, base=base
++                _("{value} is not a valid step multiple of {step}.").format(
++                    value=rv, step=self.step
 +                ),
 +                param,
 +                ctx,

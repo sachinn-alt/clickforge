@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-02T16:59:51.102381+00:00",
+  "generated_at": "2026-12-03T14:22:02.764357+00:00",
   "repository": "pallets/click",
   "base_ref": "8.5.1",
   "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
@@ -24,8 +24,8 @@
         "non_overlap_rationale": "Extends Context lifecycle handling specifically for prioritized resource teardown callbacks rather than general exit handling or closing streams."
       },
       "task_dir": "C:\\Users\\DELL\\.gemini\\antigravity\\scratch\\innodata-ai-hackathon\\tasks\\core-context-resource-cleanup-callback",
-      "patch_diff": "diff --git a/src/click/core.py b/src/click/core.py\nindex e4b6b57..ab794ec 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -337,6 +337,7 @@ class Context:\n     color: bool | None\n     show_default: bool | None\n     _close_callbacks: list[t.Callable[[], t.Any]]\n+    _cleanup_callbacks: list[tuple[int, int, t.Callable[..., t.Any]]]\n     _depth: int\n     _parameter_source: dict[str, ParameterSource]\n     _param_default_explicit: dict[str, bool]\n@@ -508,6 +509,7 @@ class Context:\n         self.show_default = show_default\n \n         self._close_callbacks = []\n+        self._cleanup_callbacks = []\n         self._depth = 0\n         self._parameter_source = {}\n         # Tracks whether the option that currently owns each parameter slot in\n@@ -690,6 +692,20 @@ class Context:\n         \"\"\"\n         return self._exit_stack.callback(f)\n \n+    def register_cleanup(\n+        self, callback: t.Callable[..., t.Any], priority: int = 0\n+    ) -> t.Callable[..., t.Any]:\n+        \"\"\"Register a cleanup callback with a priority. Higher priority\n+        callbacks run first. If multiple callbacks share the same priority,\n+        they run in LIFO order.\n+\n+        :param callback: The cleanup callback function.\n+        :param priority: Integer priority for execution order.\n+        \"\"\"\n+        insertion_index = len(self._cleanup_callbacks)\n+        self._cleanup_callbacks.append((priority, insertion_index, callback))\n+        return callback\n+\n     def close(self) -> None:\n         \"\"\"Invoke all close callbacks registered with\n         :meth:`call_on_close`, and exit all context managers entered\n@@ -709,10 +725,27 @@ class Context:\n \n         :return: Whatever ``exit_stack.__exit__()`` returns.\n         \"\"\"\n+        cleanup_exceptions = []\n+        sorted_callbacks = sorted(\n+            self._cleanup_callbacks,\n+            key=lambda item: (item[0], item[1]),\n+            reverse=True,\n+        )\n+        self._cleanup_callbacks = []\n+\n+        for _, _, cb in sorted_callbacks:\n+            try:\n+                cb()\n+            except BaseException as e:\n+                cleanup_exceptions.append(e)\n+\n         exit_result = self._exit_stack.__exit__(exc_type, exc_value, tb)\n         # In case the context is reused, create a new exit stack.\n         self._exit_stack = ExitStack()\n \n+        if cleanup_exceptions and exc_value is None:\n+            raise cleanup_exceptions[0]\n+\n         return exit_result\n \n     @property\n",
-      "repair_attempts": 3,
+      "patch_diff": "diff --git a/src/click/core.py b/src/click/core.py\nindex e4b6b57..f874ffb 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -337,6 +337,7 @@ class Context:\n     color: bool | None\n     show_default: bool | None\n     _close_callbacks: list[t.Callable[[], t.Any]]\n+    _cleanup_callbacks: list[tuple[int, int, t.Callable[..., t.Any]]]\n     _depth: int\n     _parameter_source: dict[str, ParameterSource]\n     _param_default_explicit: dict[str, bool]\n@@ -508,6 +509,7 @@ class Context:\n         self.show_default = show_default\n \n         self._close_callbacks = []\n+        self._cleanup_callbacks = []\n         self._depth = 0\n         self._parameter_source = {}\n         # Tracks whether the option that currently owns each parameter slot in\n@@ -690,6 +692,20 @@ class Context:\n         \"\"\"\n         return self._exit_stack.callback(f)\n \n+    def register_cleanup(\n+        self, callback: t.Callable[..., t.Any], priority: int = 0\n+    ) -> t.Callable[..., t.Any]:\n+        \"\"\"Register a cleanup callback with a priority. Higher priority\n+        callbacks run first. If multiple callbacks share the same priority,\n+        they run in LIFO order.\n+\n+        :param callback: The cleanup callback function.\n+        :param priority: Integer priority for execution order.\n+        \"\"\"\n+        insertion_index = len(self._cleanup_callbacks)\n+        self._cleanup_callbacks.append((priority, insertion_index, callback))\n+        return callback\n+\n     def close(self) -> None:\n         \"\"\"Invoke all close callbacks registered with\n         :meth:`call_on_close`, and exit all context managers entered\n@@ -709,10 +725,27 @@ class Context:\n \n         :return: Whatever ``exit_stack.__exit__()`` returns.\n         \"\"\"\n+        cleanup_exceptions = []\n+        sorted_callbacks = sorted(\n+            self._cleanup_callbacks,\n+            key=lambda item: (item[0], item[1]),\n+            reverse=True,\n+        )\n+        self._cleanup_callbacks = []\n+\n+        for item in sorted_callbacks:\n+            try:\n+                item[2]()\n+            except BaseException as e:\n+                cleanup_exceptions.append(e)\n+\n         exit_result = self._exit_stack.__exit__(exc_type, exc_value, tb)\n         # In case the context is reused, create a new exit stack.\n         self._exit_stack = ExitStack()\n \n+        if cleanup_exceptions and exc_value is None:\n+            raise cleanup_exceptions[0]\n+\n         return exit_result\n \n     @property\n",
+      "repair_attempts": 0,
       "verification": {
         "task_id": "core-context-resource-cleanup-callback",
         "harbor_schema_valid": true,
@@ -102,7 +102,7 @@
         "blind_agent_f2p_passed": 4,
         "blind_agent_f2p_total": 4,
         "blind_agent_p2p_failed": 0,
-        "blind_agent_notes": "model=gemini-3.5-flash-lite; f2p=4/4; p2p_passed=2351, p2p_failed=0; diff_lines=90",
+        "blind_agent_notes": "model=gemini-3.5-flash-lite; f2p=4/4; p2p_passed=2351, p2p_failed=0; diff_lines=77",
         "errors": []
       },
       "harbor_nop_reward": null,
@@ -197,8 +197,8 @@
         "blind_agent_reward": 0.0,
         "blind_agent_f2p_passed": 0,
         "blind_agent_f2p_total": 3,
-        "blind_agent_p2p_failed": 0,
-        "blind_agent_notes": "Blind agent (gemini-3.5-flash-lite) edit error: Search block not found in src/click/_termui_impl.py (exact and stripped-line match failed).\nAttempted search:\n    def __init__(\n        self,\n        iterable: cabc.Iterable[V] | None = None,\n        length: int | None = None,\n        label: str | None = None,\n        show_eta: bool = True,\n        show_percent: bool | None = None,\n        show_pos: bool = False,\n        item_show_func: t.Callable[[V | None\n\nActual lines around closest match in src/click/_termui_impl.py:\n42: \n43: class ProgressBar(t.Generic[V]):\n44:     def __init__(\n45:         self,\n46:         iterable: cabc.Iterable[V] | None,\n47:         length: int | None = None,\n48:         fill_char: str = \"#\",\n49:         empty_char: str = \" \",\n50:         bar_template: str = \"%(bar)s\",\n51:         info_sep: str = \"  \",\n52:         hidden: bool = False,\n53:         show_eta: bool = True,\n54:         show_percent: bool | None = None,\n55:         show_pos: bool = False,\n56:         item_show_func: t.Callable[[V | None], str | None] | None = None,\n57:         label: str | None = None,\n58:         file: t.TextIO | None = None,\n59:         color: bool | None = None,\n60:         update_min_steps: int = 1,\n61:         width: int = 30,\n62:     ) -> None:\n63:         self.fill_char = fill_char\n64:         self.empty_char = empty_char\n65:         self.bar_template = bar_template\n66:         self.info_sep = info_sep\n67:         self.hidden = hidden\n68:         self.show_eta = show_eta\n69:         self.show_percent = show_percent\n70:         self.show_pos = show_pos\n71:         self.item_show_func = item_show_func",
+        "blind_agent_p2p_failed": 47,
+        "blind_agent_notes": "model=gemini-3.5-flash-lite; f2p=0/3; p2p_passed=2304, p2p_failed=47; diff_lines=12 | failed=['tests/test_feature_termui_progress_bar_eta_formatter.py::test_progressbar_custom_eta_formatter', 'tests/test_feature_termui_progress_bar_eta_formatter.py::test_progressbar_default_eta_formatter_when_none', 'tests/test_feature_termui_progress_bar_eta_formatter.py::test_progressbar_eta_formatter_callable_called']",
         "errors": []
       },
       "harbor_nop_reward": null,
@@ -301,7 +301,7 @@
         "blind_agent_f2p_passed": 3,
         "blind_agent_f2p_total": 3,
         "blind_agent_p2p_failed": 0,
-        "blind_agent_notes": "model=gemini-3.5-flash-lite; f2p=3/3; p2p_passed=2351, p2p_failed=0; diff_lines=63",
+        "blind_agent_notes": "model=gemini-3.5-flash-lite; f2p=3/3; p2p_passed=2351, p2p_failed=0; diff_lines=98",
         "errors": []
       },
       "harbor_nop_reward": null,
@@ -399,11 +399,11 @@
             "total_f2p_tests": 4
           }
         ],
-        "blind_agent_reward": 0.0,
-        "blind_agent_f2p_passed": 0,
+        "blind_agent_reward": 1.0,
+        "blind_agent_f2p_passed": 4,
         "blind_agent_f2p_total": 4,
         "blind_agent_p2p_failed": 0,
-        "blind_agent_notes": "Blind agent (gemini-3.5-flash-lite) edit error: Search block not found in src/click/testing.py (exact and stripped-line match failed).\nAttempted search:\n    def __repr__(self) -> str:\n        return f\"<Result {self.exit_code}>\"\n\nActual lines around closest match in src/click/testing.py:\n64:         return iter(self._echo(x) for x in self._input)\n65: \n66:     def __repr__(self) -> str:\n67:         return repr(self._input)\n68: \n69: \n70: @contextlib.contextmanager\n71: def _pause_echo(stream: EchoingStdin | None) -> cabc.Generator[None]:\n72:     if stream is None:\n73:         yield\n74:     else:\n75:         stream._paused = True\n76:         yield\n77:         stream._paused = False\n78: \n79: \n80: class _FDCapture:\n81:     \"\"\"Redirect a file descriptor to a temporary file for capture.\n82: \n83:     Saves the current target of *targetfd* via :func:`os.dup`, then\n84:     redirects it to a temporary file via :func:`os.dup2`. On\n85:     :meth:`stop`, restores the original ``fd`` and returns the captured\n86:     bytes. Inspired by Pytest's ``FDCapture``.\n87: \n88:     .. versionadded:: 8.4.0\n89:     \"\"\"\n90: \n91:     _targetfd: int\n92:     saved_fd: int\n93:     _tmpfile: t.BinaryIO | None",
+        "blind_agent_notes": "model=gemini-3.5-flash-lite; f2p=4/4; p2p_passed=2351, p2p_failed=0; diff_lines=28",
         "errors": []
       },
       "harbor_nop_reward": null,
@@ -428,85 +428,85 @@
         "non_overlap_rationale": "Introduces a novel custom numeric validation parameter type with step constraints, distinct from standard IntRange or float ranges."
       },
       "task_dir": "C:\\Users\\DELL\\.gemini\\antigravity\\scratch\\innodata-ai-hackathon\\tasks\\types-bounded-numeric-histogram-type",
-      "patch_diff": "diff --git a/src/click/__init__.py b/src/click/__init__.py\nindex a34ab02..a8cfe74 100644\n--- a/src/click/__init__.py\n+++ b/src/click/__init__.py\n@@ -61,6 +61,7 @@ from .types import FLOAT as FLOAT\n from .types import FloatRange as FloatRange\n from .types import INT as INT\n from .types import IntRange as IntRange\n+from .types import IntStepRange as IntStepRange\n from .types import ParamType as ParamType\n from .types import Path as Path\n from .types import STRING as STRING\ndiff --git a/src/click/types.py b/src/click/types.py\nindex b6e98a9..6066ebf 100644\n--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -765,6 +765,60 @@ class IntRange(_NumberRangeBase[int, int], IntParamType):\n         return bound + dir\n \n \n+if t.TYPE_CHECKING:\n+    class IntStepRangeInfoDict(NumberRangeInfoDict[int]):\n+        step: int\n+else:\n+    class IntStepRangeInfoDict(NumberRangeInfoDict):\n+        step: int\n+\n+\n+class IntStepRange(IntRange):\n+    \"\"\"Restrict an :data:`click.INT` value to a range of accepted\n+    values with a step size constraint.\n+    \"\"\"\n+\n+    name = \"integer step range\"\n+    step: int\n+\n+    def __init__(\n+        self,\n+        min: int | None = None,\n+        max: int | None = None,\n+        min_open: bool = False,\n+        max_open: bool = False,\n+        clamp: bool = False,\n+        step: int = 1,\n+    ) -> None:\n+        super().__init__(\n+            min=min, max=max, min_open=min_open, max_open=max_open, clamp=clamp\n+        )\n+        if step <= 0:\n+            raise ValueError(\"Step must be greater than zero.\")\n+        self.step = step\n+\n+    def to_info_dict(self) -> IntStepRangeInfoDict:\n+        return {\n+            \"step\": self.step,\n+            **super().to_info_dict(),\n+        }\n+\n+    def convert(\n+        self, value: t.Any, param: Parameter | None, ctx: Context | None\n+    ) -> int:\n+        rv = super().convert(value, param, ctx)\n+        base = self.min if self.min is not None else 0\n+        if (rv - base) % self.step != 0:\n+            self.fail(\n+                _(\"{value} is not a valid step multiple of {step} from {base}.\").format(\n+                    value=rv, step=self.step, base=base\n+                ),\n+                param,\n+                ctx,\n+            )\n+        return rv\n+\n+\n class FloatParamType(_NumberParamTypeBase[t.SupportsFloat | t.SupportsIndex, float]):\n     name = \"float\"\n     _number_class = float\n",
-      "repair_attempts": 0,
+      "patch_diff": "diff --git a/src/click/__init__.py b/src/click/__init__.py\nindex a34ab02..a8cfe74 100644\n--- a/src/click/__init__.py\n+++ b/src/click/__init__.py\n@@ -61,6 +61,7 @@ from .types import FLOAT as FLOAT\n from .types import FloatRange as FloatRange\n from .types import INT as INT\n from .types import IntRange as IntRange\n+from .types import IntStepRange as IntStepRange\n from .types import ParamType as ParamType\n from .types import Path as Path\n from .types import STRING as STRING\ndiff --git a/src/click/types.py b/src/click/types.py\nindex b6e98a9..fe36837 100644\n--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -765,6 +765,46 @@ class IntRange(_NumberRangeBase[int, int], IntParamType):\n         return bound + dir\n \n \n+class IntStepRange(IntRange):\n+    \"\"\"Restrict an :data:`click.INT` value to a range of accepted\n+    values with a step size constraint.\n+    \"\"\"\n+\n+    name = \"integer step range\"\n+    step: int\n+\n+    def __init__(\n+        self,\n+        min: int | None = None,\n+        max: int | None = None,\n+        min_open: bool = False,\n+        max_open: bool = False,\n+        clamp: bool = False,\n+        step: int = 1,\n+    ) -> None:\n+        super().__init__(\n+            min=min, max=max, min_open=min_open, max_open=max_open, clamp=clamp\n+        )\n+        if step <= 0:\n+            raise ValueError(\"Step must be greater than 0.\")\n+        self.step = step\n+\n+    def convert(\n+        self, value: t.Any, param: Parameter | None, ctx: Context | None\n+    ) -> int:\n+        rv = super().convert(value, param, ctx)\n+        base = self.min if self.min is not None else 0\n+        if (rv - base) % self.step != 0:\n+            self.fail(\n+                _(\"{value} is not a valid step multiple of {step}.\").format(\n+                    value=rv, step=self.step\n+                ),\n+                param,\n+                ctx,\n+            )\n+        return rv\n+\n+\n class FloatParamType(_NumberParamTypeBase[t.SupportsFloat | t.SupportsIndex, float]):\n     name = \"float\"\n     _number_class = float\n",
+      "repair_attempts": 4,
       "verification": {
         "task_id": "types-bounded-numeric-histogram-type",
         "harbor_schema_valid": true,
         "baseline_f2p_passed": 0,
-        "baseline_f2p_failed": 5,
+        "baseline_f2p_failed": 7,
         "baseline_p2p_passed": 2351,
         "baseline_p2p_failed": 0,
         "baseline_reward": 0.0,
-        "oracle_f2p_passed": 5,
+        "oracle_f2p_passed": 7,
         "oracle_f2p_failed": 0,
         "oracle_p2p_passed": 2351,
         "oracle_p2p_failed": 0,
         "oracle_reward": 1.0,
         "mutants_total": 6,
-        "mutants_killed": 5,
-        "mutation_score": 0.8333,
+        "mutants_killed": 6,
+        "mutation_score": 1.0,
         "mutation_details": [
           {
             "mutant_id": "M1",
             "file_path": "src/click/types.py",
-            "line_no": 796,
+            "line_no": 788,
             "mutation_description": "Flip comparison '<=' to '>'",
             "killed": true,
-            "failing_tests": 5,
-            "total_f2p_tests": 5
+            "failing_tests": 7,
+            "total_f2p_tests": 7
           },
           {
             "mutant_id": "M2",
             "file_path": "src/click/types.py",
-            "line_no": 810,
+            "line_no": 796,
             "mutation_description": "Flip identity 'is not' to 'is'",
-            "killed": false,
-            "failing_tests": 0,
-            "total_f2p_tests": 5
+            "killed": true,
+            "failing_tests": 1,
+            "total_f2p_tests": 7
           },
           {
             "mutant_id": "M3",
             "file_path": "src/click/types.py",
-            "line_no": 811,
+            "line_no": 797,
             "mutation_description": "Flip comparison '!=' to '=='",
             "killed": true,
-            "failing_tests": 2,
-            "total_f2p_tests": 5
+            "failing_tests": 4,
+            "total_f2p_tests": 7
           },
           {
             "mutant_id": "M4",
             "file_path": "src/click/types.py",
-            "line_no": 801,
+            "line_no": 805,
             "mutation_description": "Replace return value with None",
             "killed": true,
-            "failing_tests": 1,
-            "total_f2p_tests": 5
+            "failing_tests": 3,
+            "total_f2p_tests": 7
           },
           {
             "mutant_id": "M5",
             "file_path": "src/click/types.py",
-            "line_no": 819,
-            "mutation_description": "Replace return value with None",
+            "line_no": 785,
+            "mutation_description": "Delete standalone call statement",
             "killed": true,
-            "failing_tests": 1,
-            "total_f2p_tests": 5
+            "failing_tests": 5,
+            "total_f2p_tests": 7
           },
           {
             "mutant_id": "M6",
             "file_path": "src/click/types.py",
-            "line_no": 793,
-            "mutation_description": "Delete standalone call statement",
+            "line_no": 788,
+            "mutation_description": "Perturb integer constant 0 -> 1",
             "killed": true,
-            "failing_tests": 4,
-            "total_f2p_tests": 5
+            "failing_tests": 1,
+            "total_f2p_tests": 7
           }
         ],
         "blind_agent_reward": 0.0,
         "blind_agent_f2p_passed": 0,
         "blind_agent_f2p_total": 1,
         "blind_agent_p2p_failed": 1,
-        "blind_agent_notes": "model=gemini-3.5-flash-lite; f2p=0/1; p2p_passed=0, p2p_failed=1; diff_lines=84 | failed=['tests/test_feature_types_bounded_numeric_histogram_type.py']",
+        "blind_agent_notes": "model=gemini-3.5-flash-lite; f2p=0/1; p2p_passed=0, p2p_failed=1; diff_lines=68 | failed=['tests/test_feature_types_bounded_numeric_histogram_type.py']",
         "errors": []
       },
       "harbor_nop_reward": null,

@@ -30,7 +30,7 @@ class FactoryConfig:
     author_name: str = "ClickForge Task Factory"
     max_pass_to_pass_sample: int | None = None
 
-    def resolve_paths(self) -> "FactoryConfig":
+    def resolve_paths(self) -> FactoryConfig:
         root = self.workspace_root.resolve()
         if not self.repo_dir.is_absolute():
             self.repo_dir = (root / self.repo_dir).resolve()

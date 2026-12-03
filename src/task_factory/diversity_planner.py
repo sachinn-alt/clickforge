@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-import json
 import re
-from typing import Iterable
+from collections.abc import Iterable
 
 from pydantic import BaseModel, Field
 
@@ -120,7 +119,7 @@ Hard requirements:
     feedback = ""
     for attempt in range(3):
         full_prompt = prompt if not feedback else f"{prompt}\n\nFix these diversity issues from your previous attempt:\n{feedback}"
-        batch, used_model = generate_structured(
+        batch, _used_model = generate_structured(
             api_key=api_key,
             model=model,
             prompt=full_prompt,

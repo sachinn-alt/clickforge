@@ -2,6 +2,8 @@
   "tests/test_feature_types_bounded_numeric_histogram_type.py::test_int_step_range_valid",
   "tests/test_feature_types_bounded_numeric_histogram_type.py::test_int_step_range_invalid_step",
   "tests/test_feature_types_bounded_numeric_histogram_type.py::test_int_step_range_out_of_bounds",
-  "tests/test_feature_types_bounded_numeric_histogram_type.py::test_int_step_range_invalid_step_parameter",
-  "tests/test_feature_types_bounded_numeric_histogram_type.py::test_int_step_range_info_dict"
+  "tests/test_feature_types_bounded_numeric_histogram_type.py::test_int_step_range_invalid_constructor_zero",
+  "tests/test_feature_types_bounded_numeric_histogram_type.py::test_int_step_range_invalid_constructor_negative",
+  "tests/test_feature_types_bounded_numeric_histogram_type.py::test_int_step_range_no_min_base",
+  "tests/test_feature_types_bounded_numeric_histogram_type.py::test_int_step_range_step_one_mutant_coverage"
 ]

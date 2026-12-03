@@ -7,8 +7,8 @@
 
 | Task ID | Subsystem | Feature Axis | Harbor Valid | Baseline (`nop`) | Oracle | AST Mutation Kill | Blind Agent | Repairs |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| `core-context-resource-cleanup-callback` | `core` | Lifecycle resource management and cleanup callbacks | PASS | 0.0 (4 fail) | 1.0 (4 pass) | 6/6 (100%) | 1.00 (4/4) | 3 |
+| `core-context-resource-cleanup-callback` | `core` | Lifecycle resource management and cleanup callbacks | PASS | 0.0 (4 fail) | 1.0 (4 pass) | 6/6 (100%) | 1.00 (4/4) | 0 |
 | `termui-progress-bar-eta-formatter` | `termui` | progress bar display and formatting | PASS | 0.0 (3 fail) | 1.0 (3 pass) | 5/5 (100%) | 0.00 (0/3) | 0 |
 | `formatting-custom-definition-list-separator` | `formatting` | Help text layout and custom definition list formatting | PASS | 0.0 (3 fail) | 1.0 (3 pass) | 6/6 (100%) | 1.00 (3/3) | 3 |
-| `testing-cli-runner-mixed-stream-assertion` | `testing` | CLI execution test assertion helpers | PASS | 0.0 (4 fail) | 1.0 (4 pass) | 6/6 (100%) | 0.00 (0/4) | 0 |
-| `types-bounded-numeric-histogram-type` | `types` | Numerical parameter validation with discrete step constraints | PASS | 0.0 (5 fail) | 1.0 (5 pass) | 5/6 (83%) | 0.00 (0/1) | 0 |
+| `testing-cli-runner-mixed-stream-assertion` | `testing` | CLI execution test assertion helpers | PASS | 0.0 (4 fail) | 1.0 (4 pass) | 6/6 (100%) | 1.00 (4/4) | 0 |
+| `types-bounded-numeric-histogram-type` | `types` | Numerical parameter validation with discrete step constraints | PASS | 0.0 (7 fail) | 1.0 (7 pass) | 6/6 (100%) | 0.00 (0/1) | 4 |
