@@ -155,49 +155,54 @@ def _render_portal_html(payload_json: str) -> str:
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>ClickForge — Live Harbor v0.25.0 Coding Task Factory Portal</title>
+  <title>ClickForge — Interactive Harbor v0.25.0 Command Center</title>
   <style>
     :root {
-      --bg: #070b16;
-      --surface: #0f172a;
-      --card: #131c33;
-      --card-hi: #192441;
-      --border: #253459;
-      --text: #eef3ff;
-      --muted: #98a9cf;
-      --blue: #38bdf8;
-      --accent: #176eb8;
+      --bg: #020305;
+      --surface: #080a0f;
+      --card: #0c0f16;
+      --card-hi: #141923;
+      --code-bg: #040508;
+      --border: #1d2230;
+      --border-hi: #2f384e;
+      --text: #f3f6fc;
+      --muted: #8b95ad;
+      --cyan: #38bdf8;
+      --blue: #2563eb;
       --orange: #f97316;
-      --green: #22c55e;
-      --red: #ef4444;
-      --purple: #a78bfa;
+      --emerald: #10b981;
+      --rose: #f43f5e;
+      --violet: #a78bfa;
     }
     * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
     body {
       margin: 0;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      background: radial-gradient(circle at 85% 0%, rgba(249,115,22,0.12), transparent 40%),
-                  radial-gradient(circle at 10% 10%, rgba(23,110,184,0.20), transparent 45%),
-                  var(--bg);
+      font-variant-numeric: tabular-nums;
+      background:
+        radial-gradient(620px 280px at 88% 0%, rgba(249,115,22,0.11), transparent 65%),
+        radial-gradient(680px 300px at 10% 0%, rgba(56,189,248,0.10), transparent 65%),
+        var(--bg);
       color: var(--text);
       line-height: 1.5;
     }
-    a { color: var(--blue); text-decoration: none; }
+    a { color: var(--cyan); text-decoration: none; }
     a:hover { text-decoration: underline; }
     code, pre { font-family: "Cascadia Code", "Consolas", ui-monospace, monospace; }
 
     .topbar {
       position: sticky;
       top: 0;
-      z-index: 40;
-      background: rgba(7, 11, 22, 0.90);
-      backdrop-filter: blur(10px);
+      z-index: 50;
+      background: rgba(2, 3, 5, 0.92);
+      backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border);
     }
     .topbar-inner {
-      max-width: 1280px;
+      max-width: 1340px;
       margin: 0 auto;
-      padding: 12px 24px;
+      padding: 11px 24px;
       display: flex;
       flex-wrap: wrap;
       gap: 12px;
@@ -206,107 +211,153 @@ def _render_portal_html(payload_json: str) -> str:
     }
     .brand { display: flex; align-items: center; gap: 12px; }
     .brand-logo {
-      width: 34px;
-      height: 34px;
-      border-radius: 9px;
-      background: linear-gradient(135deg, var(--accent), var(--orange));
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0ea5e9 0%, #f97316 100%);
       display: grid;
       place-items: center;
-      font-weight: 800;
-      color: #fff;
-      font-size: 16px;
+      font-weight: 900;
+      color: #020305;
+      font-size: 15px;
+      box-shadow: 0 0 18px rgba(56,189,248,0.28);
     }
-    .brand-title { font-weight: 800; font-size: 17px; letter-spacing: -0.2px; }
+    .brand-title { font-weight: 800; font-size: 16.5px; letter-spacing: -0.25px; }
     .brand-sub { font-size: 12px; color: var(--muted); }
-    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .btn {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 7px 13px;
+      padding: 7px 12px;
       border-radius: 8px;
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 600;
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-hi);
       background: var(--surface);
       color: var(--text);
       cursor: pointer;
+      transition: all 0.14s ease;
     }
-    .btn:hover { background: var(--card-hi); text-decoration: none; }
-    .btn-primary {
-      background: linear-gradient(135deg, var(--accent), #2563eb);
-      border-color: transparent;
-      color: #fff;
+    .btn:hover { background: var(--card-hi); border-color: var(--cyan); text-decoration: none; }
+    .btn-cyan {
+      background: rgba(56,189,248,0.14);
+      border-color: rgba(56,189,248,0.5);
+      color: #7dd3fc;
     }
-    .btn-accent {
-      background: rgba(249, 115, 22, 0.16);
-      border-color: rgba(249, 115, 22, 0.45);
+    .btn-orange {
+      background: rgba(249,115,22,0.15);
+      border-color: rgba(249,115,22,0.55);
       color: #fdba74;
     }
+    .btn-emerald {
+      background: rgba(16,185,129,0.15);
+      border-color: rgba(16,185,129,0.5);
+      color: #6ee7b7;
+    }
 
-    .wrap { max-width: 1280px; margin: 0 auto; padding: 24px; }
+    .wrap { max-width: 1340px; margin: 0 auto; padding: 20px 24px 40px; }
     .hero {
-      background: linear-gradient(135deg, rgba(19,28,51,0.96), rgba(15,23,42,0.95));
+      background: linear-gradient(180deg, rgba(12,15,22,0.96), rgba(8,10,15,0.98));
       border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 22px 26px;
-      margin-bottom: 20px;
+      border-radius: 14px;
+      padding: 20px 24px;
+      margin-bottom: 18px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 18px;
+      gap: 16px;
     }
-    .hero h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -0.4px; }
+    .hero h1 { margin: 0 0 6px; font-size: 24px; font-weight: 800; letter-spacing: -0.4px; }
     .hero-meta { font-size: 13px; color: var(--muted); }
     .hero-meta code {
-      background: rgba(255,255,255,0.07);
-      padding: 2px 6px;
+      background: #121621;
+      border: 1px solid var(--border);
+      padding: 2px 7px;
       border-radius: 5px;
       color: #e2e8f0;
     }
+
     .kpis {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 14px;
-      margin-bottom: 22px;
+      margin-bottom: 18px;
     }
     .kpi {
       background: var(--card);
       border: 1px solid var(--border);
-      border-top: 3px solid var(--blue);
       border-radius: 12px;
-      padding: 15px 18px;
+      padding: 14px 18px;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.14s ease, border-color 0.14s ease;
+      cursor: pointer;
     }
-    .kpi.orange { border-top-color: var(--orange); }
-    .kpi.green { border-top-color: var(--green); }
-    .kpi.purple { border-top-color: var(--purple); }
-    .kpi-label { font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 700; }
-    .kpi-val { font-size: 28px; font-weight: 800; margin: 4px 0 2px; }
+    .kpi:hover { transform: translateY(-2px); border-color: var(--border-hi); }
+    .kpi::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 3px;
+      background: var(--cyan);
+    }
+    .kpi.orange::before { background: var(--orange); }
+    .kpi.emerald::before { background: var(--emerald); }
+    .kpi.violet::before { background: var(--violet); }
+    .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 700; }
+    .kpi-val { font-size: 27px; font-weight: 800; margin: 4px 0 2px; color: #fff; }
+    .kpi-bar { height: 5px; background: #141925; border-radius: 999px; margin: 8px 0 6px; overflow: hidden; }
+    .kpi-bar > span { display: block; height: 100%; border-radius: 999px; }
     .kpi-sub { font-size: 12px; color: var(--muted); }
 
-    .tabs {
+    .nav-shell {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 18px;
-      border-bottom: 1px solid var(--border);
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
       padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
     }
+    .tabs { display: flex; flex-wrap: wrap; gap: 7px; }
     .tab-btn {
-      padding: 8px 15px;
-      border-radius: 9px;
+      padding: 8px 14px;
+      border-radius: 8px;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--muted);
       font-weight: 600;
-      font-size: 13.5px;
+      font-size: 13px;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.14s ease;
     }
+    .tab-btn:hover { color: var(--text); border-color: var(--border-hi); }
     .tab-btn.active {
-      background: var(--accent);
-      border-color: var(--blue);
+      background: linear-gradient(135deg, rgba(56,189,248,0.22), rgba(37,99,235,0.25));
+      border-color: var(--cyan);
       color: #ffffff;
+    }
+    .kbd {
+      font-size: 10.5px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(255,255,255,0.08);
+      color: var(--muted);
+      font-family: monospace;
+    }
+    .search-wrap { position: relative; min-width: 240px; }
+    .search-wrap input {
+      padding-right: 36px;
+      background: var(--surface);
+      border: 1px solid var(--border-hi);
+      border-radius: 8px;
+      font-size: 12.5px;
     }
     .tab-panel { display: none; }
     .tab-panel.active { display: block; }
@@ -318,34 +369,78 @@ def _render_portal_html(payload_json: str) -> str:
       padding: 18px 20px;
       margin-bottom: 16px;
     }
-    .card h2, .card h3 { margin: 0 0 12px; font-size: 17px; }
+    .card h2, .card h3 { margin: 0 0 10px; font-size: 16.5px; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: rgba(249,115,22,0.18);
+      border-color: var(--orange);
+      color: #fdba74;
+    }
+
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; }
-    th { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; background: rgba(7,11,22,0.55); }
-    tr:hover td { background: rgba(56,189,248,0.05); }
+    th {
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      background: #06080c;
+    }
+    tr:hover td { background: rgba(56,189,248,0.04); }
     .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
-    .pill-pass { background: rgba(34,197,94,0.18); color: #4ade80; }
-    .pill-fail { background: rgba(239,68,68,0.18); color: #f87171; }
-    .pill-sub { background: rgba(56,189,248,0.16); color: var(--blue); }
-    .pill-warn { background: rgba(249,115,22,0.18); color: #fdba74; }
+    .pill-pass { background: rgba(16,185,129,0.16); color: #34d399; border: 1px solid rgba(16,185,129,0.28); }
+    .pill-fail { background: rgba(244,63,94,0.16); color: #fb7185; border: 1px solid rgba(244,63,94,0.28); }
+    .pill-sub { background: rgba(56,189,248,0.14); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.28); }
+    .pill-warn { background: rgba(249,115,22,0.16); color: #fdba74; border: 1px solid rgba(249,115,22,0.28); }
 
-    .explorer { display: grid; grid-template-columns: 290px 1fr; gap: 16px; align-items: start; }
-    @media (max-width: 900px) { .explorer { grid-template-columns: 1fr; } }
+    .mini-bar {
+      display: flex;
+      height: 7px;
+      width: 110px;
+      background: #141822;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+    .mini-bar > div { height: 100%; }
+
+    .explorer { display: grid; grid-template-columns: 300px 1fr; gap: 16px; align-items: start; }
+    @media (max-width: 920px) { .explorer { grid-template-columns: 1fr; } }
     .task-nav { display: flex; flex-direction: column; gap: 8px; }
     .task-item {
       text-align: left;
-      padding: 12px 14px;
+      padding: 12px 13px;
       border-radius: 10px;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text);
       cursor: pointer;
+      transition: all 0.14s ease;
     }
+    .task-item:hover { border-color: var(--border-hi); background: var(--card-hi); }
     .task-item.active {
-      background: rgba(23,110,184,0.28);
-      border-color: var(--blue);
+      background: rgba(56,189,248,0.12);
+      border-color: var(--cyan);
     }
-    .file-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .file-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
     .file-tab {
       padding: 5px 10px;
       border-radius: 6px;
@@ -355,24 +450,39 @@ def _render_portal_html(payload_json: str) -> str:
       color: var(--muted);
       cursor: pointer;
     }
-    .file-tab.active { background: #1e293b; color: #fff; border-color: var(--blue); }
+    .file-tab.active { background: #161d2b; color: #fff; border-color: var(--cyan); }
     pre.codebox {
-      background: #060913;
+      background: var(--code-bg);
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 14px;
       overflow-x: auto;
       font-size: 12.5px;
-      line-height: 1.5;
+      line-height: 1.55;
       max-height: 520px;
       margin: 0;
       white-space: pre-wrap;
     }
-    .diff-add { color: #4ade80; display: block; }
-    .diff-del { color: #f87171; display: block; }
-    .diff-hunk { color: #38bdf8; display: block; font-weight: 700; }
+    .md-view {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 22px;
+      max-height: 520px;
+      overflow-y: auto;
+      font-size: 13.8px;
+    }
+    .md-view h1 { font-size: 20px; margin: 0 0 10px; color: #fff; }
+    .md-view h2 { font-size: 15px; margin: 16px 0 6px; color: var(--cyan); border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+    .md-view code { background: #121723; padding: 1px 5px; border-radius: 4px; color: #fdba74; font-size: 12.5px; }
+    .md-view pre { background: var(--code-bg); border: 1px solid var(--border); padding: 12px; border-radius: 8px; overflow-x: auto; }
+    .diff-add { color: #34d399; background: rgba(16,185,129,0.08); display: block; }
+    .diff-del { color: #fb7185; background: rgba(244,63,94,0.08); display: block; }
+    .diff-hunk { color: var(--cyan); display: block; font-weight: 700; margin-top: 6px; }
+    .line-hi { background: rgba(249,115,22,0.14); border-left: 3px solid var(--orange); padding-left: 6px; display: block; }
 
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
     .stage-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-bottom: 14px; }
     .stage-btn {
       padding: 11px;
@@ -386,16 +496,47 @@ def _render_portal_html(payload_json: str) -> str:
     .stage-btn.active { border-color: var(--orange); background: rgba(249,115,22,0.14); }
     input[type="text"], input[type="password"], select, textarea {
       width: 100%;
-      background: #060913;
-      border: 1px solid var(--border);
+      background: var(--code-bg);
+      border: 1px solid var(--border-hi);
       border-radius: 8px;
-      padding: 9px 11px;
+      padding: 8px 11px;
       color: var(--text);
       font-family: inherit;
       font-size: 13px;
     }
+    input:focus, textarea:focus, select:focus { outline: none; border-color: var(--cyan); }
     label { display: block; font-size: 12px; color: var(--muted); font-weight: 600; margin: 10px 0 4px; }
     .muted { color: var(--muted); font-size: 13px; }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #0f172a;
+      border: 1px solid var(--emerald);
+      color: #6ee7b7;
+      padding: 9px 15px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease;
+      z-index: 90;
+    }
+    .toast.show { opacity: 1; }
+    .token-pill {
+      display: inline-block;
+      padding: 2px 8px;
+      margin: 2px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-family: monospace;
+      background: #101521;
+      border: 1px solid var(--border);
+      color: #cbd5e1;
+    }
+    .jcell { cursor: pointer; text-align: center; transition: transform 0.1s ease; }
+    .jcell:hover { outline: 2px solid var(--cyan); }
   </style>
 </head>
 <body>
@@ -423,13 +564,18 @@ def _render_portal_html(payload_json: str) -> str:
 
     <section class="kpis" id="kpi-row"></section>
 
-    <nav class="tabs" id="main-tabs">
-      <button class="tab-btn active" data-tab="matrix">Validation &amp; Harbor CI</button>
-      <button class="tab-btn" data-tab="explorer">Task Package Explorer (5/5)</button>
-      <button class="tab-btn" data-tab="mutations">AST Mutations &amp; Blind Agent</button>
-      <button class="tab-btn" data-tab="diversity">5&times;5 Diversity &amp; Click AST</button>
-      <button class="tab-btn" data-tab="playground">Interactive Pipeline &amp; Sandbox</button>
-    </nav>
+    <div class="nav-shell">
+      <nav class="tabs" id="main-tabs">
+        <button class="tab-btn active" data-tab="matrix">Validation &amp; CI <span class="kbd">1</span></button>
+        <button class="tab-btn" data-tab="explorer">Task Explorer <span class="kbd">2</span></button>
+        <button class="tab-btn" data-tab="mutations">Mutant &amp; Agent Lab <span class="kbd">3</span></button>
+        <button class="tab-btn" data-tab="diversity">Diversity &amp; Click AST <span class="kbd">4</span></button>
+        <button class="tab-btn" data-tab="playground">Interactive Simulator <span class="kbd">5</span></button>
+      </nav>
+      <div class="search-wrap">
+        <input id="global-search" type="text" placeholder="Filter tasks or modules (/)" />
+      </div>
+    </div>
 
     <section id="tab-matrix" class="tab-panel active"></section>
     <section id="tab-explorer" class="tab-panel"></section>
@@ -437,6 +583,8 @@ def _render_portal_html(payload_json: str) -> str:
     <section id="tab-diversity" class="tab-panel"></section>
     <section id="tab-playground" class="tab-panel"></section>
   </main>
+
+  <div id="toast" class="toast"></div>
 
   <script id="clickforge-data" type="application/json">__PAYLOAD_JSON__</script>
   <script>
@@ -448,139 +596,250 @@ def _render_portal_html(payload_json: str) -> str:
       .replaceAll(">", "&gt;")
       .replaceAll('"', "&quot;");
 
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 1800);
+    }
+
+    function tokenize(txt) {
+      return new Set((String(txt || "").toLowerCase().match(/[a-z0-9_]+/g) || []).filter((w) => w.length > 2));
+    }
+
+    let matrixFilter = "all";
+    let matrixView = "table";
+    let showDockerJson = false;
+    let searchQuery = "";
+    let selectedTaskIdx = 0;
+    let selectedFileKey = "instruction.md";
+    let renderMarkdownSpec = true;
+    let fileFilterText = "";
+    let mutantTaskIdx = 0;
+    let selectedMutantIdx = 0;
+    let selectedPair = [0, 1];
+    let activeAstIdx = 0;
+    let activeStage = 0;
+    let playTimer = null;
+
     function renderHeader() {
       const links = document.getElementById("top-links");
       const buttons = [];
-      if (DATA.repo_web_url) {
-        buttons.push(`<a class="btn" href="${esc(DATA.repo_web_url)}" target="_blank" rel="noopener">GitHub Repo</a>`);
-      }
-      if (DATA.ci_url) {
-        buttons.push(`<a class="btn" href="${esc(DATA.ci_url)}" target="_blank" rel="noopener">Docker CI Run ${esc(DATA.ci_run_id)}</a>`);
-      }
-      if (DATA.demo_video_url) {
-        buttons.push(`<a class="btn btn-accent" href="${esc(DATA.demo_video_url)}" target="_blank" rel="noopener">Demo Video</a>`);
-      }
-      if (DATA.deck_pdf_name) {
-        buttons.push(`<a class="btn btn-primary" href="${esc(DATA.deck_pdf_name)}" target="_blank" rel="noopener">Solution Deck PDF</a>`);
-      }
+      if (DATA.repo_web_url) buttons.push(`<a class="btn" href="${esc(DATA.repo_web_url)}" target="_blank" rel="noopener">GitHub Repo</a>`);
+      if (DATA.ci_url) buttons.push(`<a class="btn btn-emerald" href="${esc(DATA.ci_url)}" target="_blank" rel="noopener">Docker CI #${esc(DATA.ci_run_id)}</a>`);
+      if (DATA.demo_video_url) buttons.push(`<a class="btn btn-orange" href="${esc(DATA.demo_video_url)}" target="_blank" rel="noopener">Demo Video</a>`);
+      if (DATA.deck_pdf_name) buttons.push(`<a class="btn btn-cyan" href="${esc(DATA.deck_pdf_name)}" target="_blank" rel="noopener">Solution Deck PDF</a>`);
       links.innerHTML = buttons.join("");
 
       document.getElementById("hero-meta").innerHTML =
-        `Repository: <code>${esc(DATA.repo_name)}</code> &bull; Base Ref: <code>${esc(DATA.base_ref)}</code> @ <code>${esc(DATA.base_commit)}</code> &bull; Baseline Suite: <strong>${DATA.baseline_passed}</strong> passed, <strong>${DATA.baseline_skipped}</strong> skipped`;
+        `Repo: <code>${esc(DATA.repo_name)}</code> &bull; Release: <code>${esc(DATA.base_ref)}</code> @ <code>${esc(DATA.base_commit)}</code> &bull; Baseline: <strong>${DATA.baseline_passed}</strong> passed, <strong>${DATA.baseline_skipped}</strong> skipped`;
 
       const m = DATA.metrics;
       document.getElementById("hero-ci-badge").innerHTML =
-        `<div class="pill pill-pass" style="font-size:13px;padding:7px 14px;">${m.matrix_pass}/${m.total_tasks} Harbor Verified &bull; Docker CI Green</div>`;
+        `<span class="pill pill-pass" style="font-size:12.5px;padding:7px 14px;">${m.matrix_pass}/${m.total_tasks} Harbor Verified &bull; Docker CI Green</span>`;
 
       const mutPct = m.mutants_total ? Math.round((m.mutants_killed / m.mutants_total) * 100) : 0;
       const agentPct = m.agent_eval_count ? Math.round((m.agent_solved / m.agent_eval_count) * 100) : 0;
+      const jPct = Math.round((m.max_jaccard_overlap / 0.45) * 100);
       document.getElementById("kpi-row").innerHTML = `
-        <div class="kpi"><div class="kpi-label">Harbor Validation Matrix</div><div class="kpi-val">${m.matrix_pass} / ${m.total_tasks}</div><div class="kpi-sub">All packages valid; nop = 0.0, oracle = 1.0</div></div>
-        <div class="kpi orange"><div class="kpi-label">AST Mutation Kill Rate</div><div class="kpi-val">${m.mutants_killed} / ${m.mutants_total} (${mutPct}%)</div><div class="kpi-sub">Enforces &gt;= 85% kill gate in verify &amp; repair</div></div>
-        <div class="kpi green"><div class="kpi-label">Blind Agent Solvability</div><div class="kpi-val">${m.agent_solved} / ${m.agent_eval_count} (${agentPct}%)</div><div class="kpi-sub">Gemini Flash-Lite reading only instruction.md</div></div>
-        <div class="kpi purple"><div class="kpi-label">Max Jaccard Overlap</div><div class="kpi-val">${m.max_jaccard_overlap.toFixed(2)} &le; 0.45</div><div class="kpi-sub">5 orthogonal Click subsystems verified</div></div>
+        <div class="kpi" onclick="activateTab('matrix')">
+          <div class="kpi-label">Harbor Validation Matrix</div>
+          <div class="kpi-val">${m.matrix_pass} / ${m.total_tasks}</div>
+          <div class="kpi-bar"><span style="width:100%;background:var(--cyan);"></span></div>
+          <div class="kpi-sub">All 5 packages pass nop=0.0 &amp; oracle=1.0</div>
+        </div>
+        <div class="kpi orange" onclick="activateTab('mutations')">
+          <div class="kpi-label">AST Mutation Kill Rate</div>
+          <div class="kpi-val">${m.mutants_killed} / ${m.mutants_total} (${mutPct}%)</div>
+          <div class="kpi-bar"><span style="width:${mutPct}%;background:var(--orange);"></span></div>
+          <div class="kpi-sub">Enforces &ge; 85% gate across verify &amp; repair</div>
+        </div>
+        <div class="kpi emerald" onclick="activateTab('mutations')">
+          <div class="kpi-label">Blind Agent Solve Rate</div>
+          <div class="kpi-val">${m.agent_solved} / ${m.agent_eval_count} (${agentPct}%)</div>
+          <div class="kpi-bar"><span style="width:${agentPct}%;background:var(--emerald);"></span></div>
+          <div class="kpi-sub">Gemini Flash-Lite using ONLY instruction.md</div>
+        </div>
+        <div class="kpi violet" onclick="activateTab('diversity')">
+          <div class="kpi-label">Max Rule Jaccard Overlap</div>
+          <div class="kpi-val">${m.max_jaccard_overlap.toFixed(2)} &le; 0.45</div>
+          <div class="kpi-bar"><span style="width:${Math.min(100, jPct)}%;background:var(--violet);"></span></div>
+          <div class="kpi-sub">5 orthogonal Click subsystems verified</div>
+        </div>
       `;
     }
 
+    function getFilteredTasks() {
+      return DATA.tasks.filter((t) => {
+        if (matrixFilter === "agent_pass" && (t.verification.blind_agent_reward || 0) < 1) return false;
+        if (matrixFilter === "agent_fail" && (t.verification.blind_agent_reward || 0) >= 1) return false;
+        if (searchQuery) {
+          const hay = `${t.task_id} ${t.subsystem} ${t.feature_axis} ${t.title} ${t.summary}`.toLowerCase();
+          if (!hay.includes(searchQuery)) return false;
+        }
+        return true;
+      });
+    }
+
+    window.setMatrixFilter = function(f) { matrixFilter = f; renderMatrix(); };
+    window.setMatrixView = function(v) { matrixView = v; renderMatrix(); };
+    window.toggleDockerJson = function() { showDockerJson = !showDockerJson; renderMatrix(); };
+
     function renderMatrix() {
-      const rows = DATA.tasks.map((t) => {
-        const v = t.verification;
-        const d = t.docker;
-        const dockerCell = d
-          ? `<span class="pill pill-pass">nop=${d.nop.reward.toFixed(1)} | oracle=${d.oracle.reward.toFixed(1)} (${d.oracle.details.pass_to_pass.passed} pass, ${d.oracle.details.pass_to_pass.missing_count ?? 0} missing)</span>`
-          : `<span class="muted">Local worktree verified</span>`;
-        const agentCell = v.blind_agent_reward !== null
-          ? `<span class="pill ${v.blind_agent_reward >= 1 ? "pill-pass" : "pill-warn"}">${v.blind_agent_reward.toFixed(2)} (${v.blind_agent_f2p_passed}/${v.blind_agent_f2p_total})</span>`
-          : "n/a";
-        return `<tr>
-          <td><a href="#explore" onclick="openTaskExplorer('${esc(t.task_id)}');return false;"><code>${esc(t.task_id)}</code></a></td>
-          <td><span class="pill pill-sub">${esc(t.subsystem)}</span></td>
-          <td>${esc(t.feature_axis)}</td>
-          <td><span class="pill ${t.passed_matrix ? "pill-pass" : "pill-fail"}">${t.passed_matrix ? "PASS" : "FAIL"}</span></td>
-          <td><code>0.0</code> (${v.baseline_f2p_failed} fail)</td>
-          <td><code>1.0</code> (${v.oracle_f2p_passed} pass)</td>
-          <td><strong>${v.mutants_killed}/${v.mutants_total}</strong> (${Math.round(v.mutation_score * 100)}%)</td>
-          <td>${agentCell}</td>
-          <td>${dockerCell}</td>
-        </tr>`;
-      }).join("");
+      const tasks = getFilteredTasks();
+      const filterChips = [
+        ["all", `All Tasks (${DATA.tasks.length})`],
+        ["agent_pass", "Blind Agent Solved (3)"],
+        ["agent_fail", "Blind Agent Challenged (2)"]
+      ].map(([id, label]) =>
+        `<button class="chip ${matrixFilter === id ? "active" : ""}" onclick="setMatrixFilter('${id}')">${label}</button>`
+      ).join("");
+
+      const viewToggle = `
+        <div class="chip-row">
+          <button class="chip ${matrixView === "table" ? "active" : ""}" onclick="setMatrixView('table')">Table View</button>
+          <button class="chip ${matrixView === "cards" ? "active" : ""}" onclick="setMatrixView('cards')">Comparison Cards</button>
+          <button class="chip ${showDockerJson ? "active" : ""}" onclick="toggleDockerJson()">${showDockerJson ? "Hide" : "Inspect"} Docker CI JSON</button>
+        </div>
+      `;
+
+      let bodyHtml = "";
+      if (matrixView === "table") {
+        const rows = tasks.map((t) => {
+          const v = t.verification;
+          const d = t.docker;
+          const mutPct = v.mutants_total ? Math.round((v.mutants_killed / v.mutants_total) * 100) : 0;
+          const agScore = v.blind_agent_reward ?? 0;
+          const dockerCell = d
+            ? `<span class="pill pill-pass">nop=${d.nop.reward.toFixed(1)} &bull; oracle=${d.oracle.reward.toFixed(1)} (${d.oracle.details.pass_to_pass.passed} p2p, ${d.oracle.details.pass_to_pass.missing_count ?? 0} missing)</span>`
+            : `<span class="muted">Worktree verified</span>`;
+          return `<tr>
+            <td><a href="#explore" onclick="openTaskExplorer('${esc(t.task_id)}');return false;"><code>${esc(t.task_id)}</code></a></td>
+            <td><span class="pill pill-sub">${esc(t.subsystem)}</span></td>
+            <td>${esc(t.feature_axis)}</td>
+            <td><span class="pill ${t.passed_matrix ? "pill-pass" : "pill-fail"}">${t.passed_matrix ? "PASS" : "FAIL"}</span></td>
+            <td><code>0.0</code> (${v.baseline_f2p_failed} fail)</td>
+            <td><code>1.0</code> (${v.oracle_f2p_passed} pass)</td>
+            <td><strong>${v.mutants_killed}/${v.mutants_total}</strong> (${mutPct}%)</td>
+            <td>
+              <span class="pill ${agScore >= 1 ? "pill-pass" : "pill-warn"}">${agScore.toFixed(2)} (${v.blind_agent_f2p_passed}/${v.blind_agent_f2p_total})</span>
+              <div class="mini-bar"><div style="width:${Math.round(agScore * 100)}%;background:${agScore >= 1 ? "var(--emerald)" : "var(--orange)"};"></div></div>
+            </td>
+            <td>${dockerCell}</td>
+          </tr>`;
+        }).join("");
+        bodyHtml = `<div style="overflow-x:auto;"><table>
+          <thead><tr><th>Task ID</th><th>Subsystem</th><th>Feature Axis</th><th>Status</th><th>nop</th><th>Oracle</th><th>AST Mutants</th><th>Blind Agent</th><th>Docker CI</th></tr></thead>
+          <tbody>${rows || "<tr><td colspan='9' class='muted'>No matching tasks.</td></tr>"}</tbody>
+        </table></div>`;
+      } else {
+        bodyHtml = `<div class="grid-3">${tasks.map((t) => {
+          const v = t.verification;
+          const ag = v.blind_agent_reward ?? 0;
+          return `<div class="card" style="background:var(--surface);margin:0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <span class="pill pill-sub">${esc(t.subsystem)}</span>
+              <span class="pill pill-pass">${v.mutants_killed}/${v.mutants_total} mut</span>
+            </div>
+            <div style="font-weight:700;font-size:14px;margin-bottom:4px;"><code>${esc(t.task_id)}</code></div>
+            <div class="muted" style="font-size:12.5px;margin-bottom:10px;">${esc(t.title)}</div>
+            <div style="font-size:12px;display:flex;justify-content:space-between;"><span>nop baseline:</span><strong>0.0 (${v.baseline_f2p_failed} fail)</strong></div>
+            <div style="font-size:12px;display:flex;justify-content:space-between;"><span>oracle patch:</span><strong style="color:var(--emerald);">1.0 (${v.oracle_f2p_passed} pass)</strong></div>
+            <div style="font-size:12px;display:flex;justify-content:space-between;"><span>blind agent:</span><strong style="color:${ag >= 1 ? "var(--cyan)" : "var(--orange)"};">${ag.toFixed(2)}</strong></div>
+            <div style="margin-top:10px;display:flex;gap:8px;">
+              <button class="btn btn-cyan" style="padding:5px 10px;font-size:12px;" onclick="openTaskExplorer('${esc(t.task_id)}')">Inspect Files</button>
+              <button class="btn" style="padding:5px 10px;font-size:12px;" onclick="openMutantLab('${esc(t.task_id)}')">AST Mutants</button>
+            </div>
+          </div>`;
+        }).join("")}</div>`;
+      }
+
+      const dockerPayload = DATA.tasks.filter((t) => t.docker).map((t) => t.docker);
+      const dockerBox = showDockerJson
+        ? `<div class="card"><h3>Raw Linux Docker CI Artifact Summary (<code>harbor_docker_summary.json</code>)</h3><pre class="codebox" style="max-height:300px;">${esc(JSON.stringify(dockerPayload, null, 2))}</pre></div>`
+        : "";
 
       document.getElementById("tab-matrix").innerHTML = `
         <div class="card">
-          <h2>Harbor v0.25.0 Validation Matrix &amp; Container CI Proof</h2>
-          <p class="muted" style="margin-bottom:14px;">Click any task ID to open its full specification, oracle patch diff, unit test suite, and tamper-resistant Harbor grading script.</p>
-          <div style="overflow-x:auto;">
-            <table>
-              <thead>
-                <tr><th>Task ID</th><th>Subsystem</th><th>Feature Axis</th><th>Status</th><th>Baseline (nop)</th><th>Oracle</th><th>AST Mutants</th><th>Blind Agent</th><th>Linux Docker Container CI</th></tr>
-              </thead>
-              <tbody>${rows}</tbody>
-            </table>
+          <div class="toolbar">
+            <div>
+              <h2 style="margin-bottom:2px;">Harbor v0.25.0 Validation Matrix &amp; Container CI Proof</h2>
+              <div class="muted">Compare nop, oracle, AST mutant kills, blind-agent solve rate, and container regression results.</div>
+            </div>
+            ${viewToggle}
           </div>
+          <div class="chip-row" style="margin-bottom:14px;">${filterChips}</div>
+          ${bodyHtml}
         </div>
-        <div class="grid-2">
-          <div class="card">
-            <h3>4-Gate Worktree Verification Pipeline</h3>
-            <p class="muted">Every generated task passes all four automated sandbox checks before packaging:</p>
-            <ul style="font-size:13.5px;color:var(--muted);padding-left:18px;margin:8px 0 0;">
-              <li><strong>Gate 1 — Baseline Failure (<code>nop = 0.0</code>):</strong> 100% of <code>fail_to_pass</code> tests must fail on unmodified Click <code>8.5.1</code>.</li>
-              <li><strong>Gate 2 — Static Compliance:</strong> Modified files pass <code>py_compile</code>, <code>ruff check --select=E9,F,B</code>, and strict <code>mypy --platform linux src</code>.</li>
-              <li><strong>Gate 3 — Full Regression Suite:</strong> All 2,351 existing Click tests pass cleanly with zero regressions (2,434 in Linux containers).</li>
-              <li><strong>Gate 4 — AST Mutation Coverage (&ge; 85%):</strong> Automated semantic mutants achieve <strong>${DATA.metrics.mutants_killed}/${DATA.metrics.mutants_total}</strong> killed, followed by LLM spec-vs-test alignment audit.</li>
-            </ul>
-          </div>
-          <div class="card">
-            <h3>Tamper-Resistant Container Grading</h3>
-            <p class="muted">Inside Linux Docker containers, <code>tests/grade.py</code> validates both feature tests and regression integrity:</p>
-            <ul style="font-size:13.5px;color:var(--muted);padding-left:18px;margin:8px 0 0;">
-              <li>Verifies every base test node from <code>pass_to_pass.json</code> actually executed (preventing test deletion/renaming).</li>
-              <li>Normalizes OS-specific parametrize suffixes (e.g. Windows <code>\\\\</code> vs Linux <code>/</code> in <code>test_detect_program_name</code>).</li>
-              <li>Requires total executed baseline tests &ge; captured baseline count before awarding <code>reward = 1.0</code>.</li>
-            </ul>
-          </div>
-        </div>
+        ${dockerBox}
       `;
     }
 
-    let selectedTaskIdx = 0;
-    let selectedFileKey = "instruction.md";
+    function renderMarkdownSimple(md) {
+      const blocks = md.split(/```/);
+      return blocks.map((blk, i) => {
+        if (i % 2 === 1) {
+          const code = blk.replace(/^[a-zA-Z0-9_-]*\\n/, "");
+          return `<pre><code>${esc(code)}</code></pre>`;
+        }
+        return blk.split("\\n").map((ln) => {
+          const s = esc(ln).replace(/`([^`]+)`/g, "<code>$1</code>");
+          if (ln.startsWith("# ")) return `<h1>${s.slice(2)}</h1>`;
+          if (ln.startsWith("## ")) return `<h2>${s.slice(3)}</h2>`;
+          if (ln.startsWith("- ") || ln.match(/^\\d+\\.\\s/)) return `<div style="padding-left:14px;margin:4px 0;">&bull; ${s.replace(/^(- |\\d+\\. )/, "")}</div>`;
+          return s ? `<p style="margin:6px 0;">${s}</p>` : "";
+        }).join("");
+      }).join("");
+    }
 
-    function formatFileContent(key, text) {
-      if (key.endsWith(".diff")) {
-        return text.split("\\n").map((line) => {
-          if (line.startsWith("+") && !line.startsWith("+++")) return `<span class="diff-add">${esc(line)}</span>`;
-          if (line.startsWith("-") && !line.startsWith("---")) return `<span class="diff-del">${esc(line)}</span>`;
-          if (line.startsWith("@@") || line.startsWith("diff ")) return `<span class="diff-hunk">${esc(line)}</span>`;
-          return esc(line);
-        }).join("\\n");
-      }
-      return esc(text);
+    function formatCodeDisplay(key, text) {
+      const q = fileFilterText.trim().toLowerCase();
+      return text.split("\\n").map((line) => {
+        let cls = "";
+        if (key.endsWith(".diff")) {
+          if (line.startsWith("+") && !line.startsWith("+++")) cls = "diff-add";
+          else if (line.startsWith("-") && !line.startsWith("---")) cls = "diff-del";
+          else if (line.startsWith("@@") || line.startsWith("diff ")) cls = "diff-hunk";
+        }
+        if (q && line.toLowerCase().includes(q)) cls = (cls ? cls + " " : "") + "line-hi";
+        return cls ? `<span class="${cls}">${esc(line)}</span>` : esc(line);
+      }).join("\\n");
     }
 
     window.selectTask = function(idx) {
       selectedTaskIdx = idx;
       const files = DATA.tasks[idx]?.bundle?.files || {};
-      if (!files[selectedFileKey]) {
-        selectedFileKey = Object.keys(files)[0] || "instruction.md";
-      }
+      if (!files[selectedFileKey]) selectedFileKey = Object.keys(files)[0] || "instruction.md";
       renderExplorer();
     };
-
-    window.selectFile = function(key) {
-      selectedFileKey = key;
-      renderExplorer();
-    };
-
+    window.selectFile = function(key) { selectedFileKey = key; renderExplorer(); };
+    window.toggleMdMode = function() { renderMarkdownSpec = !renderMarkdownSpec; renderExplorer(); };
+    window.setFileFilter = function(val) { fileFilterText = val; renderExplorer(); };
     window.openTaskExplorer = function(taskId) {
       const idx = DATA.tasks.findIndex((t) => t.task_id === taskId);
       if (idx >= 0) selectedTaskIdx = idx;
       activateTab("explorer");
       renderExplorer();
     };
-
+    window.openMutantLab = function(taskId) {
+      const idx = DATA.tasks.findIndex((t) => t.task_id === taskId);
+      if (idx >= 0) { mutantTaskIdx = idx; selectedMutantIdx = 0; }
+      activateTab("mutations");
+      renderMutations();
+    };
     window.copyCurrentFile = function() {
       const text = DATA.tasks[selectedTaskIdx]?.bundle?.files?.[selectedFileKey] || "";
       navigator.clipboard?.writeText(text);
+      showToast("Copied " + selectedFileKey + " to clipboard");
+    };
+    window.downloadTaskBundle = function() {
+      const t = DATA.tasks[selectedTaskIdx];
+      const blob = new Blob([JSON.stringify(t, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = t.task_id + "-harbor-bundle.json";
+      a.click();
+      showToast("Downloaded " + t.task_id + " bundle");
     };
 
     function renderExplorer() {
@@ -588,7 +847,7 @@ def _render_portal_html(payload_json: str) -> str:
         <button class="task-item ${i === selectedTaskIdx ? "active" : ""}" onclick="selectTask(${i})">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
             <span class="pill pill-sub">${esc(t.subsystem)}</span>
-            <span style="font-size:11.5px;color:#4ade80;font-weight:700;">${t.verification.mutants_killed}/${t.verification.mutants_total} mut</span>
+            <span style="font-size:11.5px;color:#34d399;font-weight:700;">${t.verification.mutants_killed}/${t.verification.mutants_total} mut</span>
           </div>
           <div style="font-weight:700;font-size:13px;margin-top:6px;">${esc(t.task_id)}</div>
           <div class="muted" style="font-size:11.5px;margin-top:2px;">${esc(t.title)}</div>
@@ -603,123 +862,232 @@ def _render_portal_html(payload_json: str) -> str:
         `<button class="file-tab ${k === selectedFileKey ? "active" : ""}" onclick="selectFile('${esc(k)}')">${esc(k)}</button>`
       ).join("");
 
+      const isMd = selectedFileKey === "instruction.md";
+      const viewer = isMd && renderMarkdownSpec
+        ? `<div class="md-view">${renderMarkdownSimple(activeText)}</div>`
+        : `<pre class="codebox">${formatCodeDisplay(selectedFileKey, activeText)}</pre>`;
+
       document.getElementById("tab-explorer").innerHTML = `
         <div class="explorer">
           <div class="card" style="padding:14px;">
-            <h3 style="margin-bottom:10px;">Generated Tasks (${DATA.tasks.length})</h3>
+            <h3 style="margin-bottom:10px;">Harbor Tasks (${DATA.tasks.length})</h3>
             <div class="task-nav">${navHtml}</div>
           </div>
           <div class="card">
-            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:start;gap:10px;margin-bottom:12px;">
+            <div class="toolbar">
               <div>
                 <h2 style="margin-bottom:4px;">${esc(task.title)}</h2>
                 <div class="muted">
                   <code>${esc(task.task_id)}</code> &bull; Target: <code>${esc(task.target_files.join(", "))}</code> &bull;
-                  Pass-to-Pass Baseline: <strong>${task.bundle?.pass_to_pass_count || DATA.baseline_passed}</strong> tests
+                  Baseline P2P: <strong>${task.bundle?.pass_to_pass_count || DATA.baseline_passed}</strong> tests
                 </div>
               </div>
-              <button class="btn" onclick="copyCurrentFile()">Copy File</button>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                ${isMd ? `<button class="btn" onclick="toggleMdMode()">${renderMarkdownSpec ? "Raw Markdown" : "Rendered Spec"}</button>` : ""}
+                <button class="btn" onclick="copyCurrentFile()">Copy File</button>
+                <button class="btn btn-cyan" onclick="downloadTaskBundle()">Download JSON</button>
+              </div>
             </div>
-            <div class="file-tabs">${fileTabs}</div>
-            <pre class="codebox">${formatFileContent(selectedFileKey, activeText)}</pre>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <div class="file-tabs" style="margin-bottom:0;">${fileTabs}</div>
+              ${!isMd || !renderMarkdownSpec ? `<input type="text" value="${esc(fileFilterText)}" placeholder="Highlight lines..." style="width:190px;padding:5px 9px;font-size:12px;" oninput="setFileFilter(this.value)" />` : ""}
+            </div>
+            ${viewer}
           </div>
         </div>
       `;
     }
 
+    window.selectMutantTask = function(i) { mutantTaskIdx = i; selectedMutantIdx = 0; renderMutations(); };
+    window.selectMutantItem = function(i) { selectedMutantIdx = i; renderMutations(); };
+
+    function extractDiffContext(patchDiff, targetLine) {
+      const lines = (patchDiff || "").split("\\n");
+      const out = [];
+      let curLine = 0;
+      for (const ln of lines) {
+        if (ln.startsWith("@@ ")) {
+          const m = ln.match(/\\+(\\d+)/);
+          if (m) curLine = parseInt(m[1], 10);
+          continue;
+        }
+        if (ln.startsWith("+") && !ln.startsWith("+++")) {
+          out.push({ line: curLine, code: ln.slice(1) });
+          curLine += 1;
+        } else if (!ln.startsWith("-") && !ln.startsWith("diff ") && !ln.startsWith("index ")) {
+          curLine += 1;
+        }
+      }
+      const near = out.filter((x) => Math.abs(x.line - targetLine) <= 2);
+      return near.length ? near : out.slice(0, 4);
+    }
+
     function renderMutations() {
-      const blocks = DATA.tasks.map((t) => {
-        const v = t.verification;
-        const mutRows = (v.mutation_details || []).map((m) => `
-          <tr>
-            <td><code>${esc(m.mutant_id)}</code></td>
-            <td><code>${esc(m.file_path)}:${m.line_no}</code></td>
-            <td>${esc(m.mutation_description)}</td>
-            <td><span class="pill ${m.killed ? "pill-pass" : "pill-fail"}">${m.killed ? "KILLED" : "SURVIVED"}</span></td>
-            <td>${m.failing_tests}/${m.total_f2p_tests} f2p caught</td>
-          </tr>
-        `).join("");
-        const agentBadge = v.blind_agent_reward !== null
-          ? `<span class="pill ${v.blind_agent_reward >= 1 ? "pill-pass" : "pill-warn"}">Blind Agent: ${v.blind_agent_reward.toFixed(2)} (${v.blind_agent_f2p_passed}/${v.blind_agent_f2p_total})</span>`
-          : "";
-        return `
-          <div class="card">
-            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
-              <div>
-                <strong style="font-size:15px;"><code>${esc(t.task_id)}</code></strong>
-                <span class="pill pill-sub" style="margin-left:6px;">${esc(t.subsystem)}</span>
+      const t = DATA.tasks[mutantTaskIdx];
+      const v = t.verification;
+      const muts = v.mutation_details || [];
+      const curMut = muts[selectedMutantIdx] || muts[0];
+      const taskPills = DATA.tasks.map((tk, i) => `
+        <button class="chip ${i === mutantTaskIdx ? "active" : ""}" onclick="selectMutantTask(${i})">
+          ${esc(tk.subsystem)} (${tk.verification.mutants_killed}/${tk.verification.mutants_total})
+        </button>
+      `).join("");
+
+      const mutRows = muts.map((m, idx) => `
+        <tr onclick="selectMutantItem(${idx})" style="cursor:pointer;${idx === selectedMutantIdx ? "background:rgba(56,189,248,0.10);" : ""}">
+          <td><code>${esc(m.mutant_id)}</code></td>
+          <td><code>L${m.line_no}</code></td>
+          <td>${esc(m.mutation_description)}</td>
+          <td><span class="pill ${m.killed ? "pill-pass" : "pill-fail"}">${m.killed ? "KILLED" : "SURVIVED"}</span></td>
+          <td>${m.failing_tests}/${m.total_f2p_tests} caught</td>
+        </tr>
+      `).join("");
+
+      const patchDiff = t.bundle?.files?.["solution/patch.diff"] || "";
+      const ctxLines = curMut ? extractDiffContext(patchDiff, curMut.line_no) : [];
+      const ctxPreview = ctxLines.map((c) => {
+        const hi = curMut && c.line === curMut.line_no;
+        return `<span class="${hi ? "line-hi" : ""}">L${c.line}: ${esc(c.code)}</span>`;
+      }).join("\\n");
+
+      const ag = v.blind_agent_reward ?? 0;
+      document.getElementById("tab-mutations").innerHTML = `
+        <div class="card">
+          <div class="toolbar">
+            <div>
+              <h2 style="margin-bottom:2px;">AST Semantic Mutation &amp; Blind Agent Lab</h2>
+              <div class="muted">Click any task and mutant row to inspect the exact patched source line tested against AST corruption.</div>
+            </div>
+            <div class="chip-row">${taskPills}</div>
+          </div>
+          <div class="grid-2">
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <strong><code>${esc(t.task_id)}</code></strong>
+                <span class="pill pill-pass">${v.mutants_killed}/${v.mutants_total} Killed</span>
               </div>
-              <div style="display:flex;gap:8px;align-items:center;">
-                <span class="pill pill-pass">${v.mutants_killed}/${v.mutants_total} AST Mutants Killed</span>
-                ${agentBadge}
+              <table>
+                <thead><tr><th>ID</th><th>Line</th><th>Mutation Operator</th><th>Status</th><th>F2P Caught</th></tr></thead>
+                <tbody>${mutRows}</tbody>
+              </table>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="card" style="background:var(--surface);margin:0;">
+                <h3>${curMut ? `Mutant ${esc(curMut.mutant_id)} @ Line ${curMut.line_no}` : "No Mutants"}</h3>
+                <div class="muted" style="margin-bottom:8px;">${curMut ? esc(curMut.mutation_description) : ""}</div>
+                <pre class="codebox" style="max-height:190px;">${ctxPreview || "No patched lines found"}</pre>
+              </div>
+              <div class="card" style="background:var(--surface);margin:0;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                  <h3 style="margin:0;">Blind Gemini Flash-Lite Evaluation</h3>
+                  <span class="pill ${ag >= 1 ? "pill-pass" : "pill-warn"}">${ag.toFixed(2)} (${v.blind_agent_f2p_passed}/${v.blind_agent_f2p_total})</span>
+                </div>
+                <div class="muted" style="margin-bottom:8px;">Agent sees <strong>only</strong> <code>instruction.md</code> (zero access to tests or oracle solution).</div>
+                <pre class="codebox" style="max-height:110px;">${esc(v.blind_agent_notes || "not evaluated")}</pre>
               </div>
             </div>
-            <div class="muted" style="margin-bottom:10px;"><strong>Blind Agent Trace:</strong> <code>${esc(v.blind_agent_notes || "not evaluated")}</code></div>
-            <table>
-              <thead><tr><th>Mutant</th><th>Location</th><th>AST Operator</th><th>Result</th><th>Catch Count</th></tr></thead>
-              <tbody>${mutRows}</tbody>
-            </table>
           </div>
-        `;
-      }).join("");
-      document.getElementById("tab-mutations").innerHTML = blocks;
+        </div>
+      `;
     }
+
+    window.selectPair = function(i, j) { selectedPair = [i, j]; renderDiversity(); };
+    window.selectAstMod = function(i) { activeAstIdx = i; renderDiversity(); };
 
     function renderDiversity() {
       const hdrs = DATA.tasks.map((_, i) => `<th>#${i + 1}</th>`).join("");
       const jRows = DATA.tasks.map((t, i) => {
         const cells = DATA.jaccard_matrix[i].map((val, j) => {
+          const isSel = selectedPair[0] === i && selectedPair[1] === j;
           const style = i === j
-            ? "background:rgba(23,110,184,0.35);color:#fff;font-weight:700;"
+            ? "background:rgba(56,189,248,0.28);color:#fff;font-weight:800;"
             : val <= 0.45
-              ? "background:rgba(34,197,94,0.14);color:#4ade80;font-weight:700;"
-              : "background:rgba(239,68,68,0.22);color:#f87171;font-weight:700;";
-          return `<td style="${style}">${val.toFixed(2)}</td>`;
+              ? "background:rgba(16,185,129,0.14);color:#34d399;font-weight:700;"
+              : "background:rgba(244,63,94,0.22);color:#fb7185;font-weight:700;";
+          return `<td class="jcell" onclick="selectPair(${i},${j})" style="${style}${isSel ? "outline:2px solid var(--orange);" : ""}">${val.toFixed(2)}</td>`;
         }).join("");
         return `<tr><th>#${i + 1} ${esc(t.task_id)}</th>${cells}</tr>`;
       }).join("");
 
-      const modRows = DATA.modules.slice(0, 20).map((m) => `
-        <tr>
+      const ta = DATA.tasks[selectedPair[0]];
+      const tb = DATA.tasks[selectedPair[1]];
+      const tokA = tokenize(ta.summary + " " + (ta.behavioral_rules || []).join(" "));
+      const tokB = tokenize(tb.summary + " " + (tb.behavioral_rules || []).join(" "));
+      const shared = [...tokA].filter((w) => tokB.has(w)).sort();
+      const jScore = DATA.jaccard_matrix[selectedPair[0]]?.[selectedPair[1]] ?? 0;
+
+      const filteredMods = DATA.modules.filter((m) => {
+        if (!searchQuery) return true;
+        const h = `${m.rel_path} ${(m.classes || []).join(" ")} ${(m.functions || []).join(" ")}`.toLowerCase();
+        return h.includes(searchQuery);
+      });
+      const modRows = filteredMods.slice(0, 16).map((m, idx) => `
+        <tr onclick="selectAstMod(${idx})" style="cursor:pointer;${idx === activeAstIdx ? "background:rgba(56,189,248,0.10);" : ""}">
           <td><code>${esc(m.rel_path)}</code></td>
           <td>${m.line_count}</td>
-          <td class="muted">${esc((m.classes || []).slice(0, 3).join(", ") || "—")}</td>
-          <td class="muted">${esc((m.functions || []).slice(0, 4).join(", ") || "—")}</td>
+          <td>${(m.classes || []).length} classes &bull; ${(m.functions || []).length} funcs</td>
         </tr>
       `).join("");
+      const curMod = filteredMods[activeAstIdx] || filteredMods[0] || DATA.modules[0];
+      const modDetail = curMod
+        ? `<h3><code>${esc(curMod.rel_path)}</code> (${curMod.line_count} lines)</h3>
+           <div class="muted" style="margin-bottom:8px;">Classes &amp; Methods</div>
+           <div>${(curMod.classes || []).map((c) => `<span class="token-pill">${esc(c)}</span>`).join("") || "<span class='muted'>None</span>"}</div>
+           <div class="muted" style="margin:10px 0 6px;">Top-Level Functions</div>
+           <div>${(curMod.functions || []).map((f) => `<span class="token-pill">${esc(f)}</span>`).join("") || "<span class='muted'>None</span>"}</div>`
+        : "";
 
       document.getElementById("tab-diversity").innerHTML = `
-        <div class="card">
-          <h2>5&times;5 Pairwise Behavioral-Rule Jaccard Matrix (Threshold &le; 0.45)</h2>
-          <p class="muted" style="margin-bottom:12px;">Every task targets a distinct <code>ClickSubsystem</code> and maintains low behavioral token overlap (max observed off-diagonal: <strong>${DATA.metrics.max_jaccard_overlap.toFixed(2)}</strong>).</p>
-          <div style="overflow-x:auto;">
+        <div class="grid-2">
+          <div class="card">
+            <h2>5&times;5 Pairwise Jaccard Diversity Matrix (&le; 0.45)</h2>
+            <p class="muted" style="margin-bottom:10px;">Click any matrix cell to inspect shared behavioral vocabulary between tasks.</p>
             <table><thead><tr><th>Task</th>${hdrs}</tr></thead><tbody>${jRows}</tbody></table>
+          </div>
+          <div class="card">
+            <h2>Pair Comparison (#${selectedPair[0] + 1} vs #${selectedPair[1] + 1})</h2>
+            <div style="margin-bottom:10px;">
+              <code>${esc(ta.task_id)}</code> vs <code>${esc(tb.task_id)}</code> &rarr;
+              <span class="pill pill-pass">Jaccard ${jScore.toFixed(2)}</span>
+            </div>
+            <div class="muted" style="margin-bottom:6px;">Shared Tokens (${shared.length}):</div>
+            <div>${shared.map((w) => `<span class="token-pill">${esc(w)}</span>`).join("") || "<span class='muted'>Zero non-trivial overlap</span>"}</div>
+            <div class="muted" style="margin-top:12px;"><strong>${esc(ta.subsystem)} rationale:</strong> ${esc(ta.non_overlap_rationale)}</div>
           </div>
         </div>
         <div class="card">
-          <h2>Analyzed Repository AST Inventory (<code>${esc(DATA.repo_name)}</code>)</h2>
-          <div style="overflow-x:auto;">
-            <table>
-              <thead><tr><th>Module</th><th>Lines</th><th>Key Classes</th><th>Top-Level Functions</th></tr></thead>
-              <tbody>${modRows}</tbody>
-            </table>
+          <h2>Indexed Repository AST Explorer (<code>${esc(DATA.repo_name)}</code>)</h2>
+          <div class="grid-2">
+            <div style="overflow-x:auto;">
+              <table><thead><tr><th>Module</th><th>Lines</th><th>Inventory</th></tr></thead><tbody>${modRows}</tbody></table>
+            </div>
+            <div class="card" style="background:var(--surface);margin:0;">${modDetail}</div>
           </div>
         </div>
       `;
     }
 
     const PIPELINE_STAGES = [
-      { id: 1, name: "1. Repo Analyzer", module: "repo_analyzer.py", desc: "Checks out clean git release commit, verifies 40-char SHA, AST-indexes all src/click modules & signatures, and captures 2,351 JUnit pass_to_pass baseline IDs." },
-      { id: 2, name: "2. Diversity Planner", module: "diversity_planner.py", desc: "Plans 5 orthogonal feature ideas across distinct Click subsystems and enforces pairwise Jaccard rule similarity <= 0.45, resampling automatically if blocked." },
-      { id: 3, name: "3. Task Synthesizer", module: "task_synthesizer.py", desc: "Slices AST sections of large modules (>60KB core.py), generates spoiler-free 5-section instruction.md specs, SearchReplaceEdits, and pytest feature suites." },
-      { id: 4, name: "4. 4-Gate Sandbox", module: "sandbox_verifier.py", desc: "Verifies baseline failure (nop=0.0), py_compile + ruff + strict Linux mypy, all 2,351 regression tests, and >= 85% AST mutation kill rate (with auto-repair & spec audit)." },
-      { id: 5, name: "5. Blind Agent Eval", module: "agent_evaluator.py", desc: "Gives a blind Gemini solver ONLY instruction.md inside an isolated worktree (up to 3 edit retries + regression check recovery) to verify solvability without leaks." },
-      { id: 6, name: "6. Harbor Packager & CI", module: "harbor_packager.py", desc: "Packages Harbor v0.25.0 bundles validated via Task.is_valid_dir(), emits tamper-resistant grade.py, and validates all 5 containers on GitHub Actions Docker CI." }
+      { id: 1, name: "1. Repo Analyzer", module: "repo_analyzer.py", log: "[analyze] Checked out pallets/click @ 8.5.1 (cf19179e8e2fd54c601378cec9e0d21bb12b6fb1)\\n[analyze] Indexed 17 Click modules (classes + __init__ + public methods)\\n[analyze] Baseline pytest passed: 2351 passed, 108 skipped -> pass_to_pass.json" },
+      { id: 2, name: "2. Diversity Planner", module: "diversity_planner.py", log: "[plan] Selected 5 orthogonal ClickSubsystems: core, termui, formatting, testing, types\\n[audit] Pairwise behavioral-rule Jaccard max = 0.17 (<= 0.45 guard PASS)" },
+      { id: 3, name: "3. Task Synthesizer", module: "task_synthesizer.py", log: "[synth] AST-sliced core.py (3800+ lines) into relevant class contexts\\n[synth] Generated 5-section spoiler-free instruction.md + SearchReplaceEdit + test_feature_*.py" },
+      { id: 4, name: "4. 4-Gate Sandbox", module: "sandbox_verifier.py", log: "[gate-1] Baseline nop reward = 0.0 (all f2p tests failed as required)\\n[gate-2] Static checks PASS: py_compile=0, ruff(E9,F,B)=0, mypy(--platform linux)=0\\n[gate-3] Regression suite PASS: 2351/2351 existing Click tests passed\\n[gate-4] AST Mutation Testing: 29/29 killed (100% >= 85% threshold) + Spec Alignment Audit PASS" },
+      { id: 5, name: "5. Blind Agent Eval", module: "agent_evaluator.py", log: "[eval-agent] Solver receives ONLY instruction.md (zero tests/solution leakage)\\n[eval-agent] Results: core=1.00, formatting=1.00, testing=1.00, termui=0.00, types=0.00 (60% solve rate)" },
+      { id: 6, name: "6. Harbor Packager & CI", module: "harbor_packager.py", log: "[package] Harbor Task.is_valid_dir() PASS across all 5 packages\\n[ci-matrix] Docker Run 47128033498: 5/5 nop=0.0, 5/5 oracle=1.0 (2434 passed, 0 failed, 0 missing)" }
     ];
-    let activeStage = 0;
 
-    window.selectStage = function(i) {
-      activeStage = i;
+    window.selectStage = function(i) { activeStage = i; renderStageBox(); };
+    window.stepStage = function(delta) {
+      activeStage = (activeStage + delta + PIPELINE_STAGES.length) % PIPELINE_STAGES.length;
+      renderStageBox();
+    };
+    window.togglePlayStages = function() {
+      if (playTimer) {
+        clearInterval(playTimer);
+        playTimer = null;
+      } else {
+        playTimer = setInterval(() => window.stepStage(1), 2200);
+      }
       renderStageBox();
     };
 
@@ -729,49 +1097,52 @@ def _render_portal_html(payload_json: str) -> str:
       if (btns) {
         btns.innerHTML = PIPELINE_STAGES.map((s, i) => `
           <button class="stage-btn ${i === activeStage ? "active" : ""}" onclick="selectStage(${i})">
-            <div style="font-weight:700;font-size:13px;">${esc(s.name)}</div>
-            <div class="muted" style="font-size:11.5px;"><code>${esc(s.module)}</code></div>
+            <div style="font-weight:700;font-size:12.5px;">${esc(s.name)}</div>
+            <div class="muted" style="font-size:11px;"><code>${esc(s.module)}</code></div>
           </button>
         `).join("");
       }
+      const playBtn = document.getElementById("play-stage-btn");
+      if (playBtn) playBtn.textContent = playTimer ? "Pause Replay" : "Auto-Play Stages";
       const detail = document.getElementById("stage-detail");
       if (detail) {
-        detail.innerHTML = `<strong>${esc(stage.name)}</strong> (<code>${esc(stage.module)}</code>): ${esc(stage.desc)}`;
+        detail.innerHTML = `<pre class="codebox" style="max-height:140px;color:#6ee7b7;">${esc(stage.log)}</pre>`;
       }
     }
 
-    function tokenize(txt) {
-      return new Set((txt.toLowerCase().match(/[a-z0-9_]+/g) || []).filter((w) => w.length > 2));
-    }
+    window.setPresetIdea = function(txt) {
+      const el = document.getElementById("idea-rules");
+      if (el) { el.value = txt; runJaccardCheck(); }
+    };
 
     window.runJaccardCheck = function() {
       const rules = document.getElementById("idea-rules").value;
       const cand = tokenize(rules);
       const out = DATA.tasks.map((t) => {
         const ref = tokenize(t.summary + " " + (t.behavioral_rules || []).join(" "));
-        let inter = 0;
-        cand.forEach((w) => { if (ref.has(w)) inter += 1; });
-        const union = cand.size + ref.size - inter;
-        const j = union ? inter / union : 0;
+        const shared = [...cand].filter((w) => ref.has(w));
+        const union = cand.size + ref.size - shared.length;
+        const j = union ? shared.length / union : 0;
         const ok = j <= 0.45;
-        return `<tr><td><code>${esc(t.task_id)}</code></td><td>${esc(t.subsystem)}</td><td><span class="pill ${ok ? "pill-pass" : "pill-fail"}">${j.toFixed(2)} (${ok ? "ORTHOGONAL" : "OVERLAP > 0.45"})</span></td></tr>`;
+        return `<tr><td><code>${esc(t.task_id)}</code></td><td>${esc(t.subsystem)}</td><td><span class="pill ${ok ? "pill-pass" : "pill-fail"}">${j.toFixed(2)} (${ok ? "PASS" : "HIGH OVERLAP"})</span></td><td class="muted">${esc(shared.slice(0, 5).join(", ") || "none")}</td></tr>`;
       }).join("");
-      document.getElementById("jaccard-result").innerHTML = `<table><thead><tr><th>Existing Task</th><th>Subsystem</th><th>Jaccard Score</th></tr></thead><tbody>${out}</tbody></table>`;
+      document.getElementById("jaccard-result").innerHTML = `<table><thead><tr><th>Task</th><th>Sub</th><th>Jaccard</th><th>Shared Words</th></tr></thead><tbody>${out}</tbody></table>`;
     };
 
     window.runLiveGeminiSynthesis = async function() {
       const key = document.getElementById("gemini-key").value.trim();
       const sub = document.getElementById("sub-select").value;
+      const model = document.getElementById("model-select").value;
       const outEl = document.getElementById("gemini-output");
       if (!key) {
-        outEl.textContent = "Enter a Gemini API key above (kept only in browser memory) or use the local Jaccard Diversity Checker on the left.";
+        outEl.textContent = "Enter a Gemini API key above (kept strictly in browser memory) or test the Diversity Checker on the left.";
         return;
       }
-      outEl.textContent = "Calling Google Gemini REST API for subsystem '" + sub + "'...";
+      outEl.textContent = "Calling Google Gemini (" + model + ") for subsystem '" + sub + "'...";
       const mod = DATA.modules.find((m) => m.rel_path.includes(sub)) || DATA.modules[0];
       const prompt = `You are ClickForge planning one realistic feature-development Harbor task for pallets/click subsystem "${sub}" (module ${mod?.rel_path || "src/click/core.py"}). Existing features NOT to repeat: ${DATA.tasks.map((t) => t.title).join("; ")}. Existing classes: ${(mod?.classes || []).slice(0, 4).join(", ")}. Output crisp Markdown with: # Title, ## Overview, ## Public API, ## Behavioral Requirements, ## Edge Cases & Error Handling, ## Examples. Never mention tests.`;
       try {
-        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
+        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2 } })
@@ -790,28 +1161,45 @@ def _render_portal_html(payload_json: str) -> str:
 
       document.getElementById("tab-playground").innerHTML = `
         <div class="card">
-          <h2>Interactive 6-Stage Pipeline Walkthrough</h2>
+          <div class="toolbar">
+            <div>
+              <h2 style="margin-bottom:2px;">Interactive 6-Stage Factory Replay</h2>
+              <div class="muted">Step through ClickForge execution logs stage-by-stage or run Auto-Play.</div>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button class="btn" onclick="stepStage(-1)">Prev</button>
+              <button id="play-stage-btn" class="btn btn-orange" onclick="togglePlayStages()">Auto-Play Stages</button>
+              <button class="btn" onclick="stepStage(1)">Next</button>
+            </div>
+          </div>
           <div class="stage-row" id="stage-buttons"></div>
-          <div id="stage-detail" style="padding:12px 14px;background:var(--surface);border:1px solid var(--border);border-radius:10px;font-size:13.5px;"></div>
+          <div id="stage-detail"></div>
         </div>
         <div class="grid-2">
           <div class="card">
-            <h3>Live Orthogonal Diversity Checker (Zero API Key Needed)</h3>
-            <p class="muted">Test any proposed Click feature idea against the 5 verified tasks using ClickForge's exact Jaccard &le; 0.45 formula.</p>
-            <label for="idea-rules">Proposed Summary &amp; Behavioral Rules</label>
-            <textarea id="idea-rules" rows="4">Add fuzzy longest-prefix command alias matching to OptionParser and Group command resolution with edit distance tolerance.</textarea>
-            <button class="btn btn-primary" style="margin-top:10px;" onclick="runJaccardCheck()">Run Diversity Audit</button>
-            <div id="jaccard-result" style="margin-top:14px;"></div>
+            <h3>Live Orthogonal Diversity Checker (Zero API Key)</h3>
+            <p class="muted">Compare any candidate idea against the 5 shipped tasks in real time.</p>
+            <div class="chip-row" style="margin-bottom:8px;">
+              <button class="chip" onclick="setPresetIdea('Add fuzzy longest-prefix command matching and edit distance suggestions in OptionParser.')">Preset: Fuzzy Parser</button>
+              <button class="chip" onclick="setPresetIdea('Add Context.register_cleanup lifecycle callback with priority ordering on context exit.')">Preset: Overlap Test</button>
+            </div>
+            <textarea id="idea-rules" rows="3" oninput="runJaccardCheck()">Add fuzzy longest-prefix command alias matching to OptionParser and Group command resolution with edit distance tolerance.</textarea>
+            <div id="jaccard-result" style="margin-top:12px;"></div>
           </div>
           <div class="card">
-            <h3>Live Gemini Spec Generator (BYO Browser API Key)</h3>
-            <p class="muted">Optional: paste your Gemini API key (stays strictly in browser memory) to synthesize a fresh Click task spec against live AST module context.</p>
-            <label for="gemini-key">Gemini API Key (Optional, client-side only)</label>
-            <input id="gemini-key" type="password" placeholder="AIza..." />
+            <h3>Live Gemini Spec Generator (BYO Browser Key)</h3>
+            <p class="muted">Optional client-side test: key stays strictly in browser memory.</p>
+            <div style="display:grid;grid-template-columns:1fr 160px;gap:8px;">
+              <div><label for="gemini-key">Gemini API Key</label><input id="gemini-key" type="password" placeholder="AIza..." /></div>
+              <div><label for="model-select">Model</label><select id="model-select"><option value="gemini-2.5-flash">gemini-2.5-flash</option><option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option></select></div>
+            </div>
             <label for="sub-select">Target Click Subsystem</label>
             <select id="sub-select">${subOpts}</select>
-            <button class="btn btn-accent" style="margin-top:10px;" onclick="runLiveGeminiSynthesis()">Generate Live Feature Spec</button>
-            <pre id="gemini-output" class="codebox" style="margin-top:12px;max-height:260px;">Ready — enter a Gemini key and click Generate Live Feature Spec.</pre>
+            <div style="margin-top:10px;display:flex;gap:8px;">
+              <button class="btn btn-orange" onclick="runLiveGeminiSynthesis()">Generate Feature Spec</button>
+              <button class="btn" onclick="navigator.clipboard?.writeText(document.getElementById('gemini-output').textContent);showToast('Copied spec output');">Copy Output</button>
+            </div>
+            <pre id="gemini-output" class="codebox" style="margin-top:10px;max-height:220px;">Ready — enter a Gemini key and click Generate Feature Spec.</pre>
           </div>
         </div>
       `;
@@ -831,6 +1219,22 @@ def _render_portal_html(payload_json: str) -> str:
     document.getElementById("main-tabs").addEventListener("click", (ev) => {
       const btn = ev.target.closest(".tab-btn");
       if (btn) activateTab(btn.dataset.tab);
+    });
+
+    document.getElementById("global-search").addEventListener("input", (ev) => {
+      searchQuery = ev.target.value.trim().toLowerCase();
+      renderMatrix();
+      renderDiversity();
+    });
+
+    document.addEventListener("keydown", (ev) => {
+      if (ev.target && ["INPUT", "TEXTAREA", "SELECT"].includes(ev.target.tagName)) return;
+      const tabMap = { "1": "matrix", "2": "explorer", "3": "mutations", "4": "diversity", "5": "playground" };
+      if (tabMap[ev.key]) activateTab(tabMap[ev.key]);
+      if (ev.key === "/") {
+        ev.preventDefault();
+        document.getElementById("global-search").focus();
+      }
     });
 
     renderHeader();
