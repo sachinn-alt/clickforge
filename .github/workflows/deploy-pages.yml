@@ -1,0 +1,49 @@
+name: Deploy ClickForge Live Portal
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install ClickForge
+        run: pip install --upgrade pip && pip install -e .
+      - name: Build interactive ClickForge web portal
+        run: |
+          clickforge build-site \
+            --tasks-dir tasks \
+            --evidence-dir validation_evidence \
+            --out-dir _site \
+            --deck-pdf docs/ClickForge_Solution_Deck.pdf
+          touch _site/.nojekyll
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -39,6 +39,7 @@ from task_factory.task_synthesizer import (
     audit_spec_alignment,
     synthesize_and_verify_task,
 )
+from task_factory.web_portal import build_static_portal
 
 
 def _write_evidence_summary(
@@ -562,6 +563,17 @@ def build_parser() -> argparse.ArgumentParser:
     ev_p.add_argument("--evidence-dir", type=Path, default=Path("validation_evidence"))
     ev_p.add_argument("--model", default="gemini-3.5-flash-lite")
 
+    site_p = sub.add_parser("build-site", help="Build static deployable web portal from verified evidence")
+    site_p.add_argument("--tasks-dir", type=Path, default=Path("tasks"))
+    site_p.add_argument("--evidence-dir", type=Path, default=Path("validation_evidence"))
+    site_p.add_argument("--out-dir", type=Path, default=Path("_site"))
+    site_p.add_argument("--deck-pdf", type=Path, default=Path("docs/ClickForge_Solution_Deck.pdf"))
+    site_p.add_argument("--repo-web-url", default="https://github.com/sachinn-alt/clickforge")
+    site_p.add_argument(
+        "--demo-video-url",
+        default="https://drive.google.com/file/d/1gvoM8n2Sf8jLMZjw96P6TwAx7ra0EUzS/view?usp=sharing",
+    )
+
     return parser
 
 
@@ -628,6 +640,18 @@ def main(argv: list[str] | None = None) -> int:
             gemini_model=args.model,
         )
         run_blind_agent_eval_suite(cfg)
+        return 0
+
+    if args.command == "build-site":
+        out_index = build_static_portal(
+            evidence_dir=args.evidence_dir.resolve(),
+            tasks_dir=args.tasks_dir.resolve(),
+            out_dir=args.out_dir.resolve(),
+            deck_pdf_path=args.deck_pdf.resolve() if args.deck_pdf else None,
+            repo_web_url=args.repo_web_url,
+            demo_video_url=args.demo_video_url,
+        )
+        print(f"Built live web portal -> {out_index}")
         return 0
 
     if args.command == "run":

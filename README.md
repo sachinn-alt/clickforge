@@ -18,7 +18,8 @@ Automated task-generation pipeline producing containerized **Harbor v0.25.x** fe
 - `src/task_factory/agent_evaluator.py` — Blind coding-agent solvability evaluator (`clickforge eval-agent`).
 - `src/task_factory/harbor_packager.py` — Emits Harbor `v0.25.x` packages validated via `harbor.models.task.task.Task`.
 - `src/task_factory/report_generator.py` — Generates self-contained `validation_evidence/report.html`.
-- `src/task_factory/cli.py` — `clickforge` CLI (`analyze`, `run`, `repair`, `eval-agent`, `verify`).
+- `src/task_factory/web_portal.py` — Builds the static interactive live web portal (`clickforge build-site`) deployed via GitHub Pages.
+- `src/task_factory/cli.py` — `clickforge` CLI (`analyze`, `run`, `repair`, `eval-agent`, `verify`, `build-site`).
 
 ## Quick Start (Local & Docker)
 ```powershell
@@ -35,7 +36,10 @@ docker build -t clickforge .
 docker run --rm -e GEMINI_API_KEY="$env:GEMINI_API_KEY" -v "$(pwd)/tasks:/workspace/tasks" -v "$(pwd)/validation_evidence:/workspace/validation_evidence" clickforge run --num-tasks 5
 ```
 
-## Validation Evidence & Documentation
+## Live Deployment, Demo & Validation Evidence
+- **Live Interactive Web Portal:** https://sachinn-alt.github.io/clickforge/
+- **Walkthrough Demo Video:** https://drive.google.com/file/d/1gvoM8n2Sf8jLMZjw96P6TwAx7ra0EUzS/view?usp=sharing
+- **Solution Deck PDF:** [ClickForge_Solution_Deck.pdf](docs/ClickForge_Solution_Deck.pdf)
 - [Harbor Docker CI Evidence](validation_evidence/HARBOR_DOCKER_EVIDENCE.md) (CI Run `47128033498`: `5/5` tasks passing `nop=0.0` and `oracle=1.0` across `2,434` container tests with `0` missing baseline checks)
 - [Validation Summary](validation_evidence/VALIDATION_SUMMARY.md) & [Interactive HTML Report](validation_evidence/report.html)
 - [Technical Explanation](docs/TECHNICAL_EXPLANATION.md)

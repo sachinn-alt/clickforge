@@ -24,6 +24,7 @@ from task_factory.models import (
     FeatureIdea,
     GeneratedTaskRecord,
     RepoContext,
+    SandboxCheckResult,
     SearchReplaceEdit,
     SynthesizedTaskPayload,
 )
@@ -41,6 +42,7 @@ from task_factory.task_synthesizer import (
     sync_fail_to_pass_ids,
     validate_instruction_spec,
 )
+from task_factory.web_portal import build_static_portal
 
 
 def _sample_ctx(local_path: str = "/tmp/click") -> RepoContext:
@@ -478,3 +480,72 @@ def test_rendered_grade_py_enforces_pass_to_pass_set(tmp_path: Path) -> None:
     assert details["reward"] == 0.0
     assert details["pass_to_pass"]["missing_count"] == 1
     assert "tests/test_existing.py::test_deleted_by_agent" in details["pass_to_pass"]["missing_names"]
+
+
+def test_build_static_portal_generates_deployable_site(tmp_path: Path) -> None:
+    ctx = _sample_ctx()
+    idea = _sample_idea("help-json-export", ClickSubsystem.FORMATTING)
+    tasks_dir = tmp_path / "tasks"
+    evidence_dir = tmp_path / "evidence"
+    out_dir = tmp_path / "site"
+    evidence_dir.mkdir(parents=True)
+
+    payload = SynthesizedTaskPayload(
+        instruction_md=_rich_instruction("JSON Help Export") + "\n</script>\n",
+        edits=[
+            SearchReplaceEdit(
+                file_path="src/click/formatting.py",
+                search="class HelpFormatter:",
+                replace="class HelpFormatter:",
+            )
+        ],
+        test_file_path="tests/test_feature_help_json_export.py",
+        test_file_content="def test_one(): assert True\ndef test_two(): assert True\ndef test_three(): assert True\n",
+        fail_to_pass_tests=[
+            "tests/test_feature_help_json_export.py::test_one",
+            "tests/test_feature_help_json_export.py::test_two",
+            "tests/test_feature_help_json_export.py::test_three",
+        ],
+    )
+    patch_diff = "diff --git a/src/click/formatting.py b/src/click/formatting.py\n"
+    task_dir = package_harbor_task(tasks_dir, ctx, idea, payload, patch_diff)
+
+    rec = GeneratedTaskRecord(
+        idea=idea,
+        task_dir=str(task_dir),
+        patch_diff=patch_diff,
+        verification=SandboxCheckResult(
+            task_id=idea.task_id,
+            harbor_schema_valid=True,
+            baseline_reward=0.0,
+            baseline_f2p_failed=3,
+            oracle_reward=1.0,
+            oracle_f2p_passed=3,
+            mutants_total=2,
+            mutants_killed=2,
+            mutation_score=1.0,
+        ),
+    )
+    (evidence_dir / "repo_context.json").write_text(
+        ctx.model_dump_json(indent=2), encoding="utf-8", newline="\n"
+    )
+    (evidence_dir / "validation_report.json").write_text(
+        json.dumps({"generated_at": "2026-12-08T00:00:00Z", "tasks": [rec.model_dump(mode="json")]}),
+        encoding="utf-8",
+        newline="\n",
+    )
+    deck_pdf = tmp_path / "Deck.pdf"
+    deck_pdf.write_bytes(b"%PDF-1.4\n")
+
+    index_path = build_static_portal(
+        evidence_dir=evidence_dir,
+        tasks_dir=tasks_dir,
+        out_dir=out_dir,
+        deck_pdf_path=deck_pdf,
+    )
+    assert index_path.is_file()
+    assert (out_dir / "Deck.pdf").is_file()
+    html_text = index_path.read_text(encoding="utf-8")
+    assert "help-json-export" in html_text
+    assert "<\\/script>" in html_text
+    assert "clickforge-data" in html_text
